@@ -166,9 +166,9 @@ export const config = convict({
         env: 'ENTRA_CLIENT_ID'
       },
       clientAuth: {
-        doc: 'How the service proves its identity to Entra when redeeming a sign-in. federated presents a CDP STS web identity token that the app registration trusts, so no secret is stored. STS is unavailable locally, so local development uses secret',
+        doc: 'How the service proves its identity to Entra when redeeming a sign-in. secret sends ENTRA_CLIENT_SECRET, and is what production uses. federated instead presents a CDP STS web identity token, which needs a federated credential on the app registration and is unavailable locally',
         format: ['federated', 'secret'],
-        default: isProduction ? 'federated' : 'secret',
+        default: 'secret',
         env: 'ENTRA_CLIENT_AUTH'
       },
       federatedAudience: {

@@ -21,8 +21,7 @@
    Add Kris as an app-registration owner.
 5. Under **Certificates & secrets**, create a client secret. Save its **value**
    securely and set a reminder before its expiry. Never commit it to Git.
-   Locally there is no CDP STS token, so the secret stands in for the
-   federated credential the production registration uses.
+   The production registration uses a client secret too.
 6. Under **App roles**, create two roles, each with allowed member types
    **Users/Groups** and enabled:
    - display name `Cleanse user`, value `cleanse-user`, description
