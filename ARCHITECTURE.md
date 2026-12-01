@@ -48,8 +48,9 @@ flowchart LR
   the dataset's key. An admin then processes the dataset from the admin pages.
 - **Microsoft Entra ID** — sign-in for internal staff in production (`AUTH_MODE=entra`), limited
   by enterprise-application assignment and the `cleanse-user` and `cleanse-admin` app roles. The UI
-  proves its own identity to Entra with a CDP federated credential, so no client secret is stored;
-  see [ENTRA-AUTH.md](ENTRA-AUTH.md). The other environments use the shared-password mode.
+  proves its own identity to Entra with a client secret, a CDP Portal secret that expires and must
+  be replaced; see [ENTRA-AUTH.md](ENTRA-AUTH.md). The other environments use the shared-password
+  mode.
 
 ## Notes
 
