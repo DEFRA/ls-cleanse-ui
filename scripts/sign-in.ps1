@@ -7,32 +7,19 @@
     PASSWORD signs in to the service, and ADMIN_PASSWORD then opens the admin area. On CDP both
     are Portal secrets. In Entra mode neither is used: Microsoft sign-in and the cleanse-admin
     app role take their places. Local entry points load the ignored .env file into the process first.
-    Process settings take precedence over the User environment. Startup persists missing
-    local passwords in .env.
+    Process settings take precedence over the User environment. The local stack is a test
+    environment, so where neither sets a password it is the well-known local one.
 #>
 
 $script:SignInVariables = @('PASSWORD', 'ADMIN_PASSWORD')
-$script:GeneratedForRun = 'generated for this run'
-
-<# Random and URL-safe, from the OS CSPRNG. 18 bytes is 24 characters: easy to paste. #>
-function New-SignInPassword {
-    $bytes = [byte[]]::new(18)
-    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-    try {
-        $rng.GetBytes($bytes)
-    }
-    finally {
-        $rng.Dispose()
-    }
-
-    return [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-}
+$script:LocalPassword = 'local-development-password'
+$script:LocalDefault = 'local default'
 
 <# Each password, the value to run with, and where it came from. #>
 function Get-SignInPasswords {
     foreach ($name in $script:SignInVariables) {
-        $value = $null
-        $source = $script:GeneratedForRun
+        $value = $script:LocalPassword
+        $source = $script:LocalDefault
 
         foreach ($scope in 'Process', 'User') {
             $candidate = [Environment]::GetEnvironmentVariable($name, $scope)
@@ -43,15 +30,10 @@ function Get-SignInPasswords {
             }
         }
 
-        if (-not $value) {
-            $value = New-SignInPassword
-        }
-
         [pscustomobject]@{
-            Name      = $name
-            Value     = $value
-            Source    = $source
-            Generated = $source -eq $script:GeneratedForRun
+            Name   = $name
+            Value  = $value
+            Source = $source
         }
     }
 }
@@ -78,7 +60,7 @@ function Restore-SignInVariables([hashtable] $Previous) {
     }
 }
 
-<# One line per password. A generated one is shown, because there is no other way to know it. #>
+<# One line per password. The well-known local one is shown; any other is named, never shown. #>
 function Format-SignInPasswords($Passwords) {
     foreach ($password in $Passwords) {
         if ($env:AUTH_MODE -eq 'entra') {
@@ -86,9 +68,8 @@ function Format-SignInPasswords($Passwords) {
         }
         $label = if ($password.Name -eq 'PASSWORD') { 'password' } else { 'admin password' }
 
-        if ($password.Generated) {
-            "{0,-14} {1}   ({2}; set {3} as a User environment variable to keep one)" -f
-                $label, $password.Value, $script:GeneratedForRun, $password.Name
+        if ($password.Value -eq $script:LocalPassword) {
+            "{0,-14} {1}   (the well-known local password)" -f $label, $password.Value
         }
         else {
             "{0,-14} {1}, from the {2}" -f $label, $password.Name, $password.Source

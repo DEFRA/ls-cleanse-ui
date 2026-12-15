@@ -1,18 +1,25 @@
 function Initialize-LocalEnvironment {
     # Node's dotenv parser keeps PowerShell and the Node/Compose entry points consistent.
+    # The local stack is a test environment, so it signs in with password mode and well-known
+    # values rather than secrets. Missing ones are written to .env, where they can be changed.
     $script = @'
 import { existsSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
-import { randomBytes } from 'node:crypto'
 const file = '.env'
+const localDefaults = {
+  SESSION_COOKIE_PASSWORD: 'local-development-session-cookie-password',
+  ADMIN_PASSWORD: 'local-development-password',
+  PASSWORD: 'local-development-password'
+}
 if (!existsSync(file)) {
-  writeFileSync(file, 'AUTH_MODE=entra\nENTRA_TENANT_ID=\nENTRA_CLIENT_ID=\nENTRA_CLIENT_SECRET=\nENTRA_REDIRECT_URI=http://localhost:3000/auth/entra/callback\nENTRA_POST_LOGOUT_REDIRECT_URI=http://localhost:3000/login\n', { mode: 0o600 })
+  const local = Object.entries(localDefaults).map(([name, value]) => `${name}=${value}\n`).join('')
+  writeFileSync(file, `AUTH_MODE=password\n${local}ENTRA_TENANT_ID=\nENTRA_CLIENT_ID=\nENTRA_CLIENT_SECRET=\nENTRA_REDIRECT_URI=http://localhost:3000/auth/entra/callback\nENTRA_POST_LOGOUT_REDIRECT_URI=http://localhost:3000/login\n`, { mode: 0o600 })
 }
 const values = parseEnv(readFileSync(file, 'utf8'))
-for (const name of ['SESSION_COOKIE_PASSWORD', 'ADMIN_PASSWORD', 'PASSWORD']) {
+for (const [name, value] of Object.entries(localDefaults)) {
   if (!values[name]) {
-    values[name] = randomBytes(32).toString('base64url')
-    appendFileSync(file, `\n${name}=${values[name]}\n`)
+    values[name] = value
+    appendFileSync(file, `\n${name}=${value}\n`)
   }
 }
 process.stdout.write(JSON.stringify(values))
