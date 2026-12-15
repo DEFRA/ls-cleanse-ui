@@ -14,7 +14,10 @@ services:
     environment:
       # Plain http locally, so the session and CSRF cookies cannot be marked Secure.
       SESSION_COOKIE_SECURE: 'false'
-      SESSION_COOKIE_PASSWORD: ${SESSION_COOKIE_PASSWORD:?Set SESSION_COOKIE_PASSWORD in .env}
+      # This stack is a test environment, so the session key and both passwords default to
+      # well-known local values. Local startup writes them to the ignored .env file, where they can
+      # be changed.
+      SESSION_COOKIE_PASSWORD: ${SESSION_COOKIE_PASSWORD:-local-development-session-cookie-password}
       AUTH_MODE: ${AUTH_MODE:-password}
       ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
       ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
@@ -28,9 +31,8 @@ services:
       CLEANSE_API_KEY: ${CLEANSE_API_KEY:-local-development-key}
       # Only set for -Backend dev: the developer key the CDP gateway expects as x-api-key.
       CLEANSE_GATEWAY_KEY: ${CLEANSE_GATEWAY_KEY:-}
-      # Local startup reads and persists these in the ignored .env file.
-      PASSWORD: ${PASSWORD:-}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PASSWORD: ${PASSWORD:-local-development-password}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-development-password}
     healthcheck:
       test: ['CMD-SHELL', 'curl -fsS http://localhost:3000/health || exit 1']
       interval: 10s
