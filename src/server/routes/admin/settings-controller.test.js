@@ -14,6 +14,8 @@ const json = (body, status = 200) =>
 /** The settings come from the backend; a write is answered by `respond`, and recorded. */
 function stubBackend({
   minimumIssueAgeDays = 14,
+  rule04IncludeSamKeepers = false,
+  rule04IncludeCtsLocationEmail = false,
   respond = (write) => json(write.body)
 } = {}) {
   const writes = []
@@ -28,7 +30,11 @@ function stubBackend({
       writes.push(write)
       return respond(write)
     }
-    return json({ minimumIssueAgeDays })
+    return json({
+      minimumIssueAgeDays,
+      rule04IncludeSamKeepers,
+      rule04IncludeCtsLocationEmail
+    })
   })
   return writes
 }
@@ -68,14 +74,14 @@ describe('#admin settings', () => {
       .map(([name, value]) => `${name}=${value}`)
       .join('; ')
 
-  async function save(minimumIssueAgeDays) {
+  async function save(minimumIssueAgeDays, rule04) {
     const shown = await get('/admin/settings')
     const crumb = /name="crumb" value="([^"]+)"/.exec(shown.result)?.[1]
     const response = await server.inject({
       method: 'POST',
       url: '/admin/settings',
       headers: { cookie: cookiesFrom(shown) },
-      payload: { crumb, minimumIssueAgeDays },
+      payload: { crumb, minimumIssueAgeDays, ...(rule04 ? { rule04 } : {}) },
       auth: signedInAsAdmin
     })
     response.cookies = cookiesFrom(shown, response)
@@ -117,12 +123,61 @@ describe('#admin settings', () => {
       {
         method: 'PUT',
         pathname: '/v1/settings',
-        body: { minimumIssueAgeDays: 7 }
+        body: {
+          minimumIssueAgeDays: 7,
+          rule04IncludeSamKeepers: false,
+          rule04IncludeCtsLocationEmail: false
+        }
       }
     ])
     expect(load(shown.result)('.govuk-notification-banner').text()).toContain(
       'Minimum issue age set to 7 days'
     )
+  })
+
+  test("Should show rule 4's switches as the backend holds them", async () => {
+    stubBackend({ rule04IncludeCtsLocationEmail: true })
+
+    const $ = load((await get('/admin/settings')).result)
+
+    expect($('legend').text()).toContain(
+      'Rule 4: no email address in CTS or SAM'
+    )
+    expect($('input[value="includeSamKeepers"]').is(':checked')).toBe(false)
+    expect($('input[value="includeCtsLocationEmail"]').is(':checked')).toBe(
+      true
+    )
+  })
+
+  test("Should save rule 4's switches with the age, and say what rule 4 counts", async () => {
+    const writes = stubBackend()
+
+    const saved = await save('14', ['includeSamKeepers'])
+    const shown = await get('/admin/settings', saved.cookies)
+
+    expect(saved.statusCode).toBe(statusCodes.found)
+    expect(writes[0].body).toEqual({
+      minimumIssueAgeDays: 14,
+      rule04IncludeSamKeepers: true,
+      rule04IncludeCtsLocationEmail: false
+    })
+    expect(load(shown.result)('.govuk-notification-banner').text()).toContain(
+      "Rule 4 also counts SAM keepers' emails."
+    )
+  })
+
+  test('Should keep the ticked switches when the age is refused', async () => {
+    const writes = stubBackend()
+
+    const { statusCode, result } = await save('-1', 'includeCtsLocationEmail')
+
+    expect(statusCode).toBe(statusCodes.badRequest)
+    const $ = load(result)
+    expect($('input[value="includeCtsLocationEmail"]').is(':checked')).toBe(
+      true
+    )
+    expect($('input[value="includeSamKeepers"]').is(':checked')).toBe(false)
+    expect(writes).toHaveLength(0)
   })
 
   test.each([

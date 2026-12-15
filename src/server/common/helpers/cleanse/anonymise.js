@@ -60,7 +60,7 @@ const passThroughMethods = new Set([
   'listCodedValues',
   'addCodedValue',
   'setCodedValueActive',
-  // A number of days.
+  // A number of days and two switches.
   'getSettings',
   'updateSettings',
   // Nothing, and a page's counts.
