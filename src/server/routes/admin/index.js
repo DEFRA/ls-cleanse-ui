@@ -86,7 +86,7 @@ const menu = [
     text: 'Settings',
     href: '/admin/settings',
     description:
-      'How many days old an issue must be before the Issues List and Grouped views show it.'
+      'How many days old an issue must be before the Issues List and Grouped views show it, and which emails rule 4 counts.'
   },
   {
     text: 'Status',

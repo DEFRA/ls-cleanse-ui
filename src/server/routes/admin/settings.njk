@@ -2,6 +2,7 @@
 
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
@@ -44,6 +45,29 @@
         },
         suffix: { text: "days" },
         errorMessage: { text: error } if error
+      }) }}
+
+      {{ govukCheckboxes({
+        idPrefix: "rule04",
+        name: "rule04",
+        fieldset: {
+          legend: { text: "Rule 4: no email address in CTS or SAM", classes: "govuk-fieldset__legend--m" }
+        },
+        hint: {
+          text: "Rule 4 raises an issue when neither CTS nor SAM holds an email address for a holding. It always counts the emails of the CTS keeper, correspondence and contact parties, and of SAM holders and owners. A change applies from the next rules run."
+        },
+        items: [
+          {
+            value: "includeSamKeepers",
+            text: "Also count SAM keepers' emails",
+            checked: rule04IncludeSamKeepers
+          },
+          {
+            value: "includeCtsLocationEmail",
+            text: "Also count the CTS location's own email",
+            checked: rule04IncludeCtsLocationEmail
+          }
+        ]
       }) }}
 
       {{ govukButton({ text: "Save" }) }}
