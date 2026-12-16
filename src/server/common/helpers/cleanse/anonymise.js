@@ -47,7 +47,10 @@ const safeContextKeys = new Set([
   'errorDescription',
   'ctsPremisesType',
   'ctsCountyName',
-  'samSpeciesCodes'
+  'samSpeciesCodes',
+  // Rules 6 and 9: whether SAM holds any of the CTS emails or numbers, "true" or "false".
+  'samHoldsSomeCtsEmails',
+  'samHoldsSomeCtsNumbers'
 ])
 
 /** Responses that carry no personal data, so they are passed through untouched. */

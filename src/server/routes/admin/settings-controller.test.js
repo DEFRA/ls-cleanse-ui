@@ -15,7 +15,7 @@ const json = (body, status = 200) =>
 function stubBackend({
   minimumIssueAgeDays = 14,
   rule04IncludeSamKeepers = false,
-  rule04IncludeCtsLocationEmail = false,
+  rule04IncludeCtsLocationEmail = true,
   respond = (write) => json(write.body)
 } = {}) {
   const writes = []
@@ -114,7 +114,7 @@ describe('#admin settings', () => {
   test('Should save a new minimum issue age, and say so', async () => {
     const writes = stubBackend()
 
-    const saved = await save(' 7 ')
+    const saved = await save(' 7 ', 'includeCtsLocationEmail')
     const shown = await get('/admin/settings', saved.cookies)
 
     expect(saved.statusCode).toBe(statusCodes.found)
@@ -126,30 +126,31 @@ describe('#admin settings', () => {
         body: {
           minimumIssueAgeDays: 7,
           rule04IncludeSamKeepers: false,
-          rule04IncludeCtsLocationEmail: false
+          rule04IncludeCtsLocationEmail: true
         }
       }
     ])
-    expect(load(shown.result)('.govuk-notification-banner').text()).toContain(
-      'Minimum issue age set to 7 days'
-    )
+    const banner = load(shown.result)('.govuk-notification-banner').text()
+    expect(banner).toContain('Minimum issue age set to 7 days')
+    expect(banner).toContain('Rules 4, 6 and 12 count the CTS location email.')
   })
 
-  test("Should show rule 4's switches as the backend holds them", async () => {
-    stubBackend({ rule04IncludeCtsLocationEmail: true })
+  test.each([true, false])(
+    'Should show the email rule switches as the backend holds them, with the location email %s',
+    async (location) => {
+      stubBackend({ rule04IncludeCtsLocationEmail: location })
 
-    const $ = load((await get('/admin/settings')).result)
+      const $ = load((await get('/admin/settings')).result)
 
-    expect($('legend').text()).toContain(
-      'Rule 4: no email address in CTS or SAM'
-    )
-    expect($('input[value="includeSamKeepers"]').is(':checked')).toBe(false)
-    expect($('input[value="includeCtsLocationEmail"]').is(':checked')).toBe(
-      true
-    )
-  })
+      expect($('legend').text()).toContain('Email rules: 4, 6 and 12')
+      expect($('input[value="includeSamKeepers"]').is(':checked')).toBe(false)
+      expect($('input[value="includeCtsLocationEmail"]').is(':checked')).toBe(
+        location
+      )
+    }
+  )
 
-  test("Should save rule 4's switches with the age, and say what rule 4 counts", async () => {
+  test('Should save the email rule switches with the age, and say what each counts', async () => {
     const writes = stubBackend()
 
     const saved = await save('14', ['includeSamKeepers'])
@@ -161,8 +162,10 @@ describe('#admin settings', () => {
       rule04IncludeSamKeepers: true,
       rule04IncludeCtsLocationEmail: false
     })
-    expect(load(shown.result)('.govuk-notification-banner').text()).toContain(
-      "Rule 4 also counts SAM keepers' emails."
+    const banner = load(shown.result)('.govuk-notification-banner').text()
+    expect(banner).toContain("Rule 4 counts SAM keepers' emails.")
+    expect(banner).toContain(
+      'Rules 4, 6 and 12 do not count the CTS location email.'
     )
   })
 

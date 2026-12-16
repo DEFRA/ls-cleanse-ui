@@ -51,20 +51,21 @@
         idPrefix: "rule04",
         name: "rule04",
         fieldset: {
-          legend: { text: "Rule 4: no email address in CTS or SAM", classes: "govuk-fieldset__legend--m" }
+          legend: { text: "Email rules: 4, 6 and 12", classes: "govuk-fieldset__legend--m" }
         },
         hint: {
-          text: "Rule 4 raises an issue when neither CTS nor SAM holds an email address for a holding. It always counts the emails of the CTS keeper, correspondence and contact parties, and of SAM holders and owners. A change applies from the next rules run."
+          text: "Rule 4 raises an issue when neither CTS nor SAM holds an email address for a holding, and rules 6 and 12 when SAM holders lack the CTS emails. They always count the emails of the CTS keeper, correspondence and contact parties, and rule 4 those of SAM holders and owners. A change applies from the next rules run."
         },
         items: [
           {
             value: "includeSamKeepers",
-            text: "Also count SAM keepers' emails",
+            text: "Rule 4 also counts SAM keepers' emails",
             checked: rule04IncludeSamKeepers
           },
           {
             value: "includeCtsLocationEmail",
-            text: "Also count the CTS location's own email",
+            text: "Rules 4, 6 and 12 count the CTS location's own email",
+            hint: { text: "On unless an admin turns it off." },
             checked: rule04IncludeCtsLocationEmail
           }
         ]

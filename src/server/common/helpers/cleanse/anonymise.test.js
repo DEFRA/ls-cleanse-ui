@@ -30,6 +30,7 @@ const realIssue = {
     samHoldingId: 'a8c4dd20-10ad-5f1e-86b3-9b0fdc54db57',
     samFeatureName: 'Realplace Farm',
     samSpeciesCodes: 'CHK,SHP',
+    samHoldsSomeCtsEmails: 'true',
     samSomethingNew: 'Realvalue 42'
   },
   createdAtUtc: '2026-01-01T00:00:00Z',
@@ -227,7 +228,8 @@ describe('#createAnonymiser', () => {
       errorDescription: 'CTS-CPH-missing-in-Sam',
       ctsPremisesType: 'AH',
       ctsCountyName: 'Bedfordshire',
-      samSpeciesCodes: 'CHK,SHP'
+      samSpeciesCodes: 'CHK,SHP',
+      samHoldsSomeCtsEmails: 'true'
     })
     expect(issue.id).toBe('ISSUEID')
     expect(issue.version).toBe(3)

@@ -48,7 +48,7 @@ async function render(
     .code(statusCode)
 }
 
-/** The rule 4 boxes ticked. An unticked box is not posted at all, so it reads as off. */
+/** The email rule boxes ticked. An unticked box is not posted at all, so it reads as off. */
 function readRule04(payload) {
   const ticked = [payload?.rule04 ?? []].flat()
   return {
@@ -57,17 +57,17 @@ function readRule04(payload) {
   }
 }
 
-/** What the banner says was saved: the age, and what rule 4 now counts beyond its standard emails. */
+/** What the banner says was saved: the age, and which emails the email rules now count. */
 function describeSaved(days, rule04) {
   const age = `Minimum issue age set to ${days} ${days === 1 ? 'day' : 'days'}.`
-  const extras = [
-    rule04.includeSamKeepers && "SAM keepers' emails",
-    rule04.includeCtsLocationEmail && 'the CTS location email'
-  ].filter(Boolean)
+  const keepers = rule04.includeSamKeepers
+    ? "Rule 4 counts SAM keepers' emails."
+    : "Rule 4 does not count SAM keepers' emails."
+  const location = rule04.includeCtsLocationEmail
+    ? 'Rules 4, 6 and 12 count the CTS location email.'
+    : 'Rules 4, 6 and 12 do not count the CTS location email.'
 
-  return extras.length
-    ? `${age} Rule 4 also counts ${extras.join(' and ')}.`
-    : `${age} Rule 4 counts neither SAM keepers' emails nor the CTS location email.`
+  return `${age} ${keepers} ${location}`
 }
 
 export const settingsController = {

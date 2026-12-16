@@ -93,7 +93,9 @@ const labels = {
   ctsKeeperPostCode: 'Postcode',
   samHoldingId: 'Holding ID',
   samFeatureName: 'Holding name',
-  samSpeciesCodes: 'Species recorded'
+  samSpeciesCodes: 'Species recorded',
+  samHoldsSomeCtsEmails: 'Holds any of the CTS emails',
+  samHoldsSomeCtsNumbers: 'Holds any of the CTS numbers'
 }
 
 /** Turns a camelCase key into something readable when it has no label of its own. */
