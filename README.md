@@ -71,8 +71,7 @@ reachable from the DEFRA network only.
 Both `dev-up.ps1` and `npm run dev` read settings from an ignored `.env` file in the repository
 root; `.env.example` lists the variables. `dev-up.ps1` creates the file in password mode if it is
 missing, and writes in any missing local password. The local stack is a test environment, so these
-are well-known values rather than secrets: both the sign-in and the admin area use
-`local-development-password`.
+are well-known values rather than secrets: both the sign-in and the admin area use `cleanse`.
 
 To run in production mode locally, which builds the front-end assets and serves them as CDP does:
 
@@ -95,7 +94,7 @@ npm start
   up a test tenant and adding and removing users.
 - `password` — the default, used locally and in CDP's other environments. Users sign in with the
   value of `PASSWORD`, and the admin area asks for `ADMIN_PASSWORD` as well. Locally both are
-  `local-development-password`.
+  `cleanse`.
 
 ## Configuration
 
@@ -170,7 +169,7 @@ and confirms that the service answers:
 .\dev-docker-up.ps1 -Down             # stop, keeping the database; add -Reset to delete it
 ```
 
-Without the script, run the following. Sign in with `local-development-password` unless `.env` or
+Without the script, run the following. Sign in with `cleanse` unless `.env` or
 your environment sets other passwords.
 
 ```bash
