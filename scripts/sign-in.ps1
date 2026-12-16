@@ -12,7 +12,7 @@
 #>
 
 $script:SignInVariables = @('PASSWORD', 'ADMIN_PASSWORD')
-$script:LocalPassword = 'local-development-password'
+$script:LocalPassword = 'cleanse'
 $script:LocalDefault = 'local default'
 
 <# Each password, the value to run with, and where it came from. #>

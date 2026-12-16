@@ -31,8 +31,8 @@ services:
       CLEANSE_API_KEY: ${CLEANSE_API_KEY:-local-development-key}
       # Only set for -Backend dev: the developer key the CDP gateway expects as x-api-key.
       CLEANSE_GATEWAY_KEY: ${CLEANSE_GATEWAY_KEY:-}
-      PASSWORD: ${PASSWORD:-local-development-password}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-development-password}
+      PASSWORD: ${PASSWORD:-cleanse}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-cleanse}
     healthcheck:
       test: ['CMD-SHELL', 'curl -fsS http://localhost:3000/health || exit 1']
       interval: 10s

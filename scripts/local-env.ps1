@@ -8,8 +8,8 @@ import { parseEnv } from 'node:util'
 const file = '.env'
 const localDefaults = {
   SESSION_COOKIE_PASSWORD: 'local-development-session-cookie-password',
-  ADMIN_PASSWORD: 'local-development-password',
-  PASSWORD: 'local-development-password'
+  ADMIN_PASSWORD: 'cleanse',
+  PASSWORD: 'cleanse'
 }
 if (!existsSync(file)) {
   const local = Object.entries(localDefaults).map(([name, value]) => `${name}=${value}\n`).join('')
