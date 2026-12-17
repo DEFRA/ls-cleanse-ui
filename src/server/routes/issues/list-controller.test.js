@@ -14,7 +14,7 @@ describe('#readFilters', () => {
     const filters = readFilters({})
 
     expect(filters.status).toEqual(['active'])
-    expect(filters.workflowStatus).toEqual(['todo', 'in-progress'])
+    expect(filters.workflowStatus).toEqual(['todo'])
     expect(filters.isDefault).toBe(true)
   })
 

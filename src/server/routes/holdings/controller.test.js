@@ -40,7 +40,7 @@ const issue = (id, ruleNumber, workflowStatus, extra = {}) => ({
 const holding = {
   groupId: 'cts-sam',
   cph,
-  status: 'in-progress',
+  status: 'todo',
   suppressedUntilUtc: null,
   assignedTo: 'Alice Smith',
   assignedUserId: ids.alice,
@@ -48,7 +48,7 @@ const holding = {
   version: 2,
   issues: [
     issue('3-AAAA', '3', 'todo'),
-    issue('10-BBBB', '10', 'in-progress'),
+    issue('10-BBBB', '10', 'todo'),
     issue('1-CCCC', '1', 'resolved', {
       status: 'inactive',
       outcomeReason: 'Fixed in SAM',
@@ -226,7 +226,7 @@ describe('#holding page', () => {
       const $ = load(result)
       expect($('h1').text()).toBe('Mount Farm')
       expect($('.govuk-caption-l').text()).toBe(`CPH ${cph}`)
-      expect($('main').text()).toContain('In progress')
+      expect($('main .app-tag-row').first().text()).toContain('To do')
       expect($('main').text()).toContain('2 open issues')
       expect($('main').text()).toContain('1 closed')
 
@@ -254,13 +254,7 @@ describe('#holding page', () => {
         $('input[name="workflowStatus"]')
           .map((_, radio) => $(radio).val())
           .get()
-      ).toEqual([
-        'in-progress',
-        'resolved',
-        'nonactionable',
-        'suppressed',
-        'todo'
-      ])
+      ).toEqual(['resolved', 'nonactionable', 'suppressed', 'todo'])
       expect(
         $('#resolvedReason option')
           .map((_, option) => $(option).text())
@@ -444,10 +438,15 @@ describe('#holding page', () => {
     test.each([
       [
         'no issue selected',
-        { workflowStatus: 'in-progress' },
+        { workflowStatus: 'resolved' },
         'Select the issues to update'
       ],
       ['no status chosen', { issues: '3:3-AAAA' }, 'Select a new status'],
+      [
+        'In progress, which is retired',
+        { issues: '3:3-AAAA', workflowStatus: 'in-progress' },
+        'Select a new status'
+      ],
       [
         "Can't resolve without a reason",
         { issues: '3:3-AAAA', workflowStatus: 'nonactionable' },
@@ -516,7 +515,7 @@ describe('#holding page', () => {
       const { statusCode, result } = await post({
         form: 'issues',
         issues: '3:3-AAAA',
-        workflowStatus: 'in-progress'
+        workflowStatus: 'resolved'
       })
 
       expect(statusCode).toBe(statusCodes.conflict)

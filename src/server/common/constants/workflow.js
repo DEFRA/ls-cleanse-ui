@@ -12,28 +12,30 @@ export const issueStatuses = [
 
 /**
  * Human-owned, and orthogonal to the above. A re-detection never changes it. `nonactionable` is
- * shown as "Can't resolve": it took in the former Ignored and Not actionable.
+ * shown as "Can't resolve": it took in the former Ignored and Not actionable. In progress was
+ * retired, so it is only named, for the history and any issue the backend has yet to move on.
  */
 export const workflowStatuses = [
   { id: 'todo', name: 'To do', colour: 'blue' },
-  { id: 'in-progress', name: 'In progress', colour: 'purple' },
   { id: 'suppressed', name: 'Suppressed', colour: 'yellow' },
   { id: 'resolved', name: 'Resolved', colour: 'green' },
   { id: 'nonactionable', name: "Can't resolve", colour: 'orange' }
 ]
 
+const inProgress = { id: 'in-progress', name: 'In progress', colour: 'purple' }
+
 /** The queue a caseworker is actually meant to be working through. */
-export const openWorkflowStatuses = ['todo', 'in-progress']
+export const openWorkflowStatuses = ['todo']
 
 /** The two outcomes. Each takes a reason from its own admin list. */
 export const outcomeStatuses = ['resolved', 'nonactionable']
 
 const allowedTransitions = {
-  todo: ['in-progress', 'resolved', 'suppressed', 'nonactionable'],
+  todo: ['resolved', 'suppressed', 'nonactionable'],
   'in-progress': ['todo', 'resolved', 'suppressed', 'nonactionable'],
-  suppressed: ['todo', 'in-progress', 'resolved', 'nonactionable'],
-  resolved: ['todo', 'in-progress', 'nonactionable'],
-  nonactionable: ['todo', 'in-progress']
+  suppressed: ['todo', 'resolved', 'nonactionable'],
+  resolved: ['todo', 'nonactionable'],
+  nonactionable: ['todo']
 }
 
 /**
@@ -49,7 +51,6 @@ export function canMoveTo(from, to) {
  * list belongs to each outcome; suppression takes a period instead.
  */
 export const holdingUpdates = [
-  { id: 'in-progress', name: 'In progress', done: 'moved to In progress' },
   {
     id: 'resolved',
     name: 'Resolved',
@@ -69,7 +70,6 @@ export const holdingUpdates = [
 /** A holding's status is worked out from its active issues; the backend sends it ready-made. */
 export const holdingStatuses = [
   { id: 'todo', name: 'To do', colour: 'blue' },
-  { id: 'in-progress', name: 'In progress', colour: 'purple' },
   { id: 'suppressed', name: 'Suppressed', colour: 'yellow' },
   { id: 'closed', name: 'Closed', colour: 'grey' }
 ]
@@ -117,6 +117,8 @@ const datasetStatusesById = byId(datasetStatuses)
 
 // The audit log still says "ignored" for changes made before it merged into Can't resolve.
 workflowStatusesById.set('ignored', workflowStatusesById.get('nonactionable'))
+workflowStatusesById.set(inProgress.id, inProgress)
+holdingStatusesById.set(inProgress.id, inProgress)
 
 const unknown = (id) => ({ id, name: id, colour: 'grey' })
 

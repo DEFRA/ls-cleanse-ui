@@ -81,7 +81,7 @@ describe('#presentIssue', () => {
     expect(presentIssue({ ...issue, context: {} }).href).toBeNull()
   })
 
-  test('Should treat only an active To do or In progress issue as open', () => {
+  test('Should treat only an active To do issue as open', () => {
     expect(presentIssue(issue).isOpen).toBe(true)
     expect(presentIssue({ ...issue, status: 'inactive' }).isOpen).toBe(false)
     expect(

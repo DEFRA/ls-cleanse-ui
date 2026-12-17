@@ -955,13 +955,7 @@ export function drawFlow(plot, options) {
   } = options
   const m = { top: 10, right: 150, bottom: 10, left: 150 }
   const svg = frame(plot, width, height)
-  const order = [
-    'todo',
-    'in-progress',
-    'suppressed',
-    'resolved',
-    'nonactionable'
-  ]
+  const order = ['todo', 'suppressed', 'resolved', 'nonactionable']
   const rank = (state) =>
     order.includes(state) ? order.indexOf(state) : order.length
   const nodes = (side) => {
