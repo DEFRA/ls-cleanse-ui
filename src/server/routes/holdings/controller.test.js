@@ -295,11 +295,11 @@ describe('#holding page', () => {
           .get()
       ).toEqual([ids.phoned, ids.updated])
 
-      const notes = $('.app-notes__item')
+      const notes = $('#notes .app-notes__item')
       expect(notes.first().text()).toContain('Recorded: Phoned the keeper')
       expect(notes.last().text()).toContain('Comment on Rule 1')
 
-      const history = $('table tbody tr')
+      const history = $('#history table tbody tr')
         .map((_, row) => $(row).find('td').last().text().trim())
         .get()
       expect(history).toEqual([
@@ -308,6 +308,35 @@ describe('#holding page', () => {
         'Assigned to Alice Smith',
         'Rule 3: Phone call (1st Contact Date)'
       ])
+    })
+
+    test('Should show the history, then the notes, in tabs with a count in each label', async () => {
+      stubBackend()
+
+      const $ = load((await get()).result)
+
+      const tabs = $('.govuk-tabs__tab')
+      expect(tabs.map((_, tab) => $(tab).text().trim()).get()).toEqual([
+        'History (4)',
+        'Notes (2)'
+      ])
+      expect(tabs.map((_, tab) => $(tab).attr('href')).get()).toEqual([
+        '#history',
+        '#notes'
+      ])
+      expect($('.govuk-tabs__list-item--selected').text().trim()).toBe(
+        'History (4)'
+      )
+    })
+
+    test('Should take notes only on the Notes tab, and post them back to it', async () => {
+      stubBackend()
+
+      const $ = load((await get()).result)
+
+      expect($('textarea')).toHaveLength(1)
+      expect($('#notes form textarea').attr('id')).toBe('noteText')
+      expect($('#notes form').attr('action')).toBe(`${page}#notes`)
     })
 
     test('Should answer a CPH with no issues with the page not found', async () => {
@@ -337,7 +366,7 @@ describe('#holding page', () => {
   })
 
   describe('Changing the status of the selected issues', () => {
-    test('Should give every selected issue the new status, reason and note in one call', async () => {
+    test('Should give every selected issue the new status and reason in one call, without a note', async () => {
       const writes = stubBackend()
 
       const { statusCode, headers } = await post({
@@ -360,9 +389,9 @@ describe('#holding page', () => {
           { id: '3-AAAA', expectedVersion: 3 },
           { id: '10-BBBB', expectedVersion: 3 }
         ],
-        reasonId: ids.fixed,
-        note: 'Fixed both in SAM'
+        reasonId: ids.fixed
       })
+      expect(writes[0].body).not.toHaveProperty('note')
     })
 
     test.each([14, 30])(
@@ -433,8 +462,7 @@ describe('#holding page', () => {
       const { result } = await post({
         form: 'issues',
         issues: '3:1-CCCC',
-        workflowStatus: 'nonactionable',
-        note: 'Tried everything'
+        workflowStatus: 'nonactionable'
       })
 
       const $ = load(result)
@@ -443,7 +471,6 @@ describe('#holding page', () => {
       expect(
         $('input[name="workflowStatus"][value="nonactionable"]').is(':checked')
       ).toBe(true)
-      expect($('#issuesNote').text()).toBe('Tried everything')
     })
 
     test('Should say so, and change nothing, when an issue has changed since the page was shown', async () => {
@@ -534,7 +561,7 @@ describe('#holding page', () => {
       )
     })
 
-    test('Should record each ticked action, with the note', async () => {
+    test('Should record each ticked action, without a note', async () => {
       const writes = stubBackend({
         onWrite: () =>
           json(
@@ -555,10 +582,10 @@ describe('#holding page', () => {
         body: {
           groupId: 'cts-sam',
           cph,
-          actionTypeIds: [ids.phoned, ids.updated],
-          note: 'No answer'
+          actionTypeIds: [ids.phoned, ids.updated]
         }
       })
+      expect(writes[0].body).not.toHaveProperty('note')
     })
 
     test('Should ask for an action when none is ticked', async () => {
@@ -585,6 +612,32 @@ describe('#holding page', () => {
         pathname: '/v1/holdings/notes',
         body: { groupId: 'cts-sam', cph, text: 'Rang the keeper' }
       })
+    })
+
+    test('Should go back to the Notes tab after adding a note', async () => {
+      stubBackend({ onWrite: () => json({ id: 'n3' }, 201) })
+
+      const { statusCode, headers } = await post({
+        form: 'note',
+        text: 'Rang the keeper'
+      })
+
+      expect(statusCode).toBe(statusCodes.found)
+      expect(headers.location).toBe(`${page}#notes`)
+    })
+
+    test('Should show a refused note again as it was typed, line breaks included', async () => {
+      const writes = stubBackend()
+      const text = `Rang the keeper.\r\nNo answer.\r\n${'x'.repeat(2000)}`
+
+      const { statusCode, result } = await post({ form: 'note', text })
+
+      expect(statusCode).toBe(statusCodes.badRequest)
+      expect(result).toContain('A note can be up to 2,000 characters')
+      expect(load(result)('#noteText').text()).toBe(
+        text.replaceAll('\r\n', '\n')
+      )
+      expect(writes).toHaveLength(0)
     })
 
     test('Should say what was done after the change', async () => {

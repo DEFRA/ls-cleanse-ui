@@ -207,9 +207,9 @@ async function render(
     .code(statusCode)
 }
 
-function flashAndReturn(request, h, message) {
+function flashAndReturn(request, h, message, fragment = '') {
   request.yar.flash('notification', message)
-  return h.redirect(holdingPath(request.params.cph))
+  return h.redirect(holdingPath(request.params.cph) + fragment)
 }
 
 /** The one API failure a caseworker can act on: someone else got there first. */
@@ -227,8 +227,7 @@ function validateUpdate(payload, current) {
     workflowStatus: trimmed(payload.workflowStatus),
     resolvedReason: trimmed(payload.resolvedReason),
     cantResolveReason: trimmed(payload.cantResolveReason),
-    period: trimmed(payload.period),
-    note: trimmed(payload.note)
+    period: trimmed(payload.period)
   }
   const selection = toArray(payload.issues).map(readSelection)
   values.issues = selection.filter(Boolean).map((issue) => issue.id)
@@ -271,14 +270,6 @@ function validateUpdate(payload, current) {
     errors.push({
       text: 'Select a reason from the list',
       href: '#workflowStatus'
-    })
-  }
-
-  if (values.note.length > noteLimit) {
-    errors.push({
-      text: 'A note can be up to 2,000 characters',
-      href: '#issuesNote',
-      field: 'issuesNote'
     })
   }
 
@@ -329,8 +320,7 @@ async function updateIssues(request, h) {
       reasonId: reasonId || undefined,
       suppressUntilUtc: period
         ? addDays(new Date(), period.days).toISOString()
-        : undefined,
-      note: values.note || undefined
+        : undefined
     })
   } catch (error) {
     if (isConflict(error)) {
@@ -426,22 +416,14 @@ async function assign(request, h) {
 async function recordActions(request, h) {
   const { groupId, cph } = holdingOf(request)
   const actionTypes = toArray(request.payload?.actionTypes).map(String)
-  const note = trimmed(request.payload?.note)
-  const values = { form: 'actions', actionTypes, note }
-  const errors = []
+  const values = { form: 'actions', actionTypes }
 
   if (actionTypes.length === 0 || actionTypes.some((id) => !guid.test(id))) {
-    errors.push({ text: 'Select at least one action', href: '#actionTypes' })
-  }
-  if (note.length > noteLimit) {
-    errors.push({
-      text: 'A note can be up to 2,000 characters',
-      href: '#actionsNote',
-      field: 'actionsNote'
+    return render(request, h, {
+      errors: [{ text: 'Select at least one action', href: '#actionTypes' }],
+      values,
+      statusCode: 400
     })
-  }
-  if (errors.length) {
-    return render(request, h, { errors, values, statusCode: 400 })
   }
 
   let recorded
@@ -449,8 +431,7 @@ async function recordActions(request, h) {
     recorded = await request.cleanse.recordHoldingActions({
       groupId,
       cph,
-      actionTypeIds: actionTypes,
-      note: note || undefined
+      actionTypeIds: actionTypes
     })
   } catch (error) {
     if (isRefused(error)) {
@@ -490,7 +471,7 @@ async function addNote(request, h) {
   }
 
   await request.cleanse.addHoldingNote({ groupId, cph, text })
-  return flashAndReturn(request, h, 'Note added')
+  return flashAndReturn(request, h, 'Note added', '#notes')
 }
 
 const forms = {

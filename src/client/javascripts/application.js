@@ -5,7 +5,8 @@ import {
   ErrorSummary,
   PasswordInput,
   Radios,
-  SkipLink
+  SkipLink,
+  Tabs
 } from 'govuk-frontend'
 
 import { initGroupedTables } from './grouped-table.js'
@@ -16,5 +17,9 @@ createAll(ErrorSummary)
 createAll(PasswordInput)
 createAll(Radios)
 createAll(SkipLink)
+// The dashboard starts its own tabs, after it has put the chosen tab in the fragment.
+if (!document.querySelector('[data-module="app-dashboard"]')) {
+  createAll(Tabs)
+}
 
 initGroupedTables()
