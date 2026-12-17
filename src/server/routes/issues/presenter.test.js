@@ -148,6 +148,30 @@ describe('#presentEvidence', () => {
     expect(keys).not.toContain('Error code')
   })
 
+  test("Should leave out the keys caseworkers don't need, and still show the other CTS and SAM keys", () => {
+    const { cts, sam, other } = presentEvidence({
+      context: {
+        ...issue.context,
+        ctsCountyName: 'Devon',
+        ctsPremisesType: 'AH',
+        ctsGroupsMatchingSam: 'keeper,contact',
+        ctsCorrespondenceSource: 'location',
+        samHoldingId: 'a8c4dd20-10ad-5f1e-86b3-9b0fdc54db57',
+        samPostcodeKnownToCts: 'true'
+      }
+    })
+
+    expect(cts.map((row) => row.key.text)).toEqual([
+      'Location number',
+      'Keeper surname'
+    ])
+    expect(sam.map((row) => row.key.text)).toEqual([
+      'Holding name',
+      'Species recorded'
+    ])
+    expect(other).toEqual([])
+  })
+
   test('Should humanise a context key the rules engine adds later', () => {
     const { other } = presentEvidence({ context: { someNewSignal: 'yes' } })
 

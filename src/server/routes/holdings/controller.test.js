@@ -32,7 +32,7 @@ const issue = (id, ruleNumber, workflowStatus, extra = {}) => ({
     errorCode: `0${ruleNumber}`,
     errorDescription: `Finding ${ruleNumber}`,
     samFeatureName: 'Mount Farm',
-    ctsCountyName: 'Devon'
+    ctsLocationNumber: 'AH-01/036/8000'
   },
   ...extra
 })
@@ -238,7 +238,7 @@ describe('#holding page', () => {
         false
       ])
       expect($('#issue-1-CCCC').text()).toContain('Reason: Fixed in SAM')
-      expect($('#issue-3-AAAA').text()).toContain('Devon')
+      expect($('#issue-3-AAAA').text()).toContain('AH-01/036/8000')
     })
 
     test('Should ask which status to give the selected issues, with the reasons for each outcome', async () => {

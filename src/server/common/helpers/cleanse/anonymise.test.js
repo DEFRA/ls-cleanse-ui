@@ -520,7 +520,7 @@ describe('#demo anonymisation end to end', () => {
     expect(response.statusCode).toBe(200)
     expectNoRealValues(response.payload)
     expect(response.payload).toMatch(/CPH 12\/\d{3}\/\d{4}/)
-    expect(response.payload).toContain('Bedfordshire')
+    expect(response.payload).toContain('CHK,SHP')
 
     // The backend is asked for the holding the fake CPH stands for.
     const asked = globalThis.fetch.mock.calls
