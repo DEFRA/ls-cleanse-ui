@@ -39,6 +39,14 @@
   margin: 0;
 }
 
+// An action type's category, and the button that moves it to the one chosen.
+.app-category-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: govuk.govuk-spacing(2);
+}
+
 .app-status-summary .govuk-tag {
   margin-right: govuk.govuk-spacing(2);
 }

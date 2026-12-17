@@ -8,6 +8,7 @@ import {
 } from '../issues/presenter.js'
 import { issuesBackLink } from '../issues/list-controller.js'
 import { CleanseApiError } from '#/server/common/helpers/cleanse/client.js'
+import { listActionCategories } from '#/server/common/helpers/cleanse/action-categories.js'
 import {
   knownUsers,
   userOptions
@@ -94,17 +95,62 @@ const reasonItems = (entries, selected, prompt) => [
 
 async function load(request) {
   const { groupId, cph } = holdingOf(request)
-  const [holding, users, actionTypes, resolvedReasons, cantResolveReasons] =
-    await Promise.all([
-      request.cleanse.getHolding(groupId, cph),
-      knownUsers(request.cleanse),
-      request.cleanse.listCodedValues('action-types', { activeOnly: true }),
-      request.cleanse.listCodedValues('resolved-reasons', { activeOnly: true }),
-      request.cleanse.listCodedValues('cant-resolve-reasons', {
-        activeOnly: true
-      })
-    ])
-  return { holding, users, actionTypes, resolvedReasons, cantResolveReasons }
+  const [
+    holding,
+    users,
+    actionTypes,
+    actionCategories,
+    resolvedReasons,
+    cantResolveReasons
+  ] = await Promise.all([
+    request.cleanse.getHolding(groupId, cph),
+    knownUsers(request.cleanse),
+    request.cleanse.listCodedValues('action-types', { activeOnly: true }),
+    listActionCategories(request.cleanse, { activeOnly: true }),
+    request.cleanse.listCodedValues('resolved-reasons', { activeOnly: true }),
+    request.cleanse.listCodedValues('cant-resolve-reasons', {
+      activeOnly: true
+    })
+  ])
+  return {
+    holding,
+    users,
+    actionTypes,
+    actionCategories,
+    resolvedReasons,
+    cantResolveReasons
+  }
+}
+
+/**
+ * The action types under their categories, in the categories' order, with those in none at the
+ * end. A group opens when one of its boxes is ticked, so a refused form shows what was chosen,
+ * and the first group opens on refusal because the error summary links to its first box.
+ * Empty while no action type has a category: then the form lists them plainly, as it always has.
+ */
+function actionGroups(types, categories, chosen, refused) {
+  if (!types.some((type) => type.categoryId)) {
+    return []
+  }
+  const known = new Set(categories.map((category) => category.id))
+  const groupOf = (type) =>
+    known.has(type.categoryId) ? type.categoryId : null
+  return [...categories, { id: null, name: 'Other actions' }]
+    .map((category) => ({
+      name: category.name,
+      items: types
+        .filter((type) => groupOf(type) === category.id)
+        .map((type) => ({
+          value: type.id,
+          text: type.name,
+          checked: chosen.includes(type.id)
+        }))
+    }))
+    .filter((group) => group.items.length > 0)
+    .map((group, index) => ({
+      ...group,
+      open: group.items.some((item) => item.checked) || (refused && index === 0)
+    }))
 }
 
 /**
@@ -201,6 +247,12 @@ async function render(
           values.form === 'actions' &&
           (values.actionTypes ?? []).includes(type.id)
       })),
+      actionTypeGroups: actionGroups(
+        data.actionTypes,
+        data.actionCategories,
+        values.form === 'actions' ? (values.actionTypes ?? []) : [],
+        values.form === 'actions' && errors.length > 0
+      ),
       notes: holding.notes.map((note) => presentNote(note, issuesById)),
       history: holding.history.map((event) => presentEvent(event, issuesById))
     })

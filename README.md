@@ -15,8 +15,8 @@ is where caseworkers work through those issues:
   issues to a new status in one step (with a reason for Resolved or Can't resolve, or a period for
   suppression), assign the holding, record what was done, and add notes. Its history shows who did
   what, newest first.
-- Admins keep the lists the holding page offers: action types, Resolved reasons and Can't resolve
-  reasons.
+- Admins keep the lists the holding page offers: action types, and the categories that group them,
+  Resolved reasons and Can't resolve reasons.
 - Admins set how many days old an issue must be before the issues list shows it, 14 by default, so
   a passing mismatch between CTS and SAM that clears itself never reaches caseworkers.
 - Admins choose, on the Users page, who can be assigned holdings. Only they are offered under

@@ -14,7 +14,8 @@ const ids = {
   phoned: '33333333-3333-4333-8333-333333333333',
   updated: '44444444-4444-4444-8444-444444444444',
   fixed: '55555555-5555-4555-8555-555555555555',
-  died: '66666666-6666-4666-8666-666666666666'
+  died: '66666666-6666-4666-8666-666666666666',
+  email: '77777777-7777-4777-8777-777777777777'
 }
 
 const issue = (id, ruleNumber, workflowStatus, extra = {}) => ({
@@ -114,9 +115,25 @@ const lists = {
     { id: ids.phoned, name: 'Phoned the keeper', isActive: true },
     { id: ids.updated, name: 'Updated SAM', isActive: true }
   ],
+  'action-categories': [],
   'resolved-reasons': [{ id: ids.fixed, name: 'Fixed in SAM', isActive: true }],
   'cant-resolve-reasons': [
     { id: ids.died, name: 'Keeper has died', isActive: true }
+  ]
+}
+
+/** One action type in a category, one in none. */
+const categorisedLists = {
+  ...lists,
+  'action-categories': [{ id: ids.email, name: 'Email', isActive: true }],
+  'action-types': [
+    { id: ids.phoned, name: 'Phoned the keeper', isActive: true },
+    {
+      id: ids.updated,
+      name: 'Email <updated>',
+      isActive: true,
+      categoryId: ids.email
+    }
   ]
 }
 
@@ -160,7 +177,11 @@ function stubBackend({
       return json({ items: users, totalCount: users.length })
     }
     if (pathname.startsWith('/v1/lists/')) {
-      return json(listsNow[pathname.slice('/v1/lists/'.length)] ?? [])
+      const name = pathname.slice('/v1/lists/'.length)
+      // As the backend answers a list it does not have.
+      return name in listsNow
+        ? json(listsNow[name])
+        : json({ title: 'Not found', status: 404 }, 404)
     }
     if (pathname.startsWith('/v1/issues/')) {
       return json(current.issues[0])
@@ -306,6 +327,49 @@ describe('#holding page', () => {
         'Assigned to Alice Smith',
         'Rule 3: Phone call (1st Contact Date)'
       ])
+    })
+
+    test('Should list the actions plainly when the backend predates categories', async () => {
+      const older = { ...lists }
+      delete older['action-categories']
+      stubBackend({ listsNow: older })
+
+      const { statusCode, result } = await get()
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('details.app-action-group')).toHaveLength(0)
+      expect(
+        $('input[name="actionTypes"]')
+          .map((_, box) => $(box).val())
+          .get()
+      ).toEqual([ids.phoned, ids.updated])
+    })
+
+    test('Should group the actions under their categories, those in none last, all closed', async () => {
+      stubBackend({ listsNow: categorisedLists })
+
+      const { result } = await get()
+      const $ = load(result)
+
+      const groups = $('details.app-action-group')
+      expect(
+        groups.map((_, group) => $(group).find('summary').text().trim()).get()
+      ).toEqual(['Email', 'Other actions'])
+      expect(groups.filter('[open]')).toHaveLength(0)
+      expect(groups.first().find('input[name="actionTypes"]').attr('id')).toBe(
+        'actionTypes'
+      )
+      expect(groups.first().find('input[name="actionTypes"]').val()).toBe(
+        ids.updated
+      )
+      expect(groups.last().find('input[name="actionTypes"]').val()).toBe(
+        ids.phoned
+      )
+      expect(groups.first().find('label').text().trim()).toBe(
+        'Email: Email <updated>'
+      )
+      expect(result).toContain('Email &lt;updated&gt;')
     })
 
     test("Should offer only people who can be assigned, keeping the holding's own assignee", async () => {
@@ -623,6 +687,40 @@ describe('#holding page', () => {
       expect(result).toContain('Select at least one action')
       expect(writes).toHaveLength(0)
     })
+
+    test.each([
+      ['none is ticked', [], undefined, ['Email']],
+      [
+        'the backend refuses one',
+        [ids.phoned],
+        () => json({ detail: 'Choose another action' }, 400),
+        ['Email', 'Other actions']
+      ]
+    ])(
+      'Should open the first group, and those ticked, when %s',
+      async (_, actionTypes, onWrite, open) => {
+        stubBackend({ listsNow: categorisedLists, onWrite })
+
+        const { statusCode, result } = await post({
+          form: 'actions',
+          actionTypes
+        })
+
+        expect(statusCode).toBe(statusCodes.badRequest)
+        const $ = load(result)
+        expect($('.govuk-error-summary a').attr('href')).toBe('#actionTypes')
+        expect(
+          $('details.app-action-group[open] summary')
+            .map((_, summary) => $(summary).text().trim())
+            .get()
+        ).toEqual(open)
+        expect(
+          $('input[name="actionTypes"]:checked')
+            .map((_, box) => $(box).val())
+            .get()
+        ).toEqual(actionTypes)
+      }
+    )
 
     test('Should add a note, and refuse an empty one', async () => {
       const writes = stubBackend({ onWrite: () => json({ id: 'n3' }, 201) })

@@ -240,6 +240,13 @@ export function createCleanseClient(options = {}) {
       setCodedValueActive: (list, id, body) =>
         change('PUT', `/v1/lists/${segment(list)}/${segment(id)}/active`, body),
 
+      setCodedValueCategory: (list, id, body) =>
+        change(
+          'PUT',
+          `/v1/lists/${segment(list)}/${segment(id)}/category`,
+          body
+        ),
+
       getSettings: () => request('GET', '/v1/settings'),
 
       updateSettings: (body) => change('PUT', '/v1/settings', body),

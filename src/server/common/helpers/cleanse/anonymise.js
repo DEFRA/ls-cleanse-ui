@@ -63,6 +63,7 @@ const passThroughMethods = new Set([
   'listCodedValues',
   'addCodedValue',
   'setCodedValueActive',
+  'setCodedValueCategory',
   // A number of days and two switches.
   'getSettings',
   'updateSettings',

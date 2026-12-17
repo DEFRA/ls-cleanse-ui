@@ -216,7 +216,39 @@
         <form method="post" action="{{ holdingHref }}" novalidate>
           <input type="hidden" name="crumb" value="{{ crumb }}">
           <input type="hidden" name="form" value="actions">
-          {% if actionTypeItems | length %}
+          {% if actionTypeGroups | length %}
+            <div class="govuk-form-group">
+              <fieldset class="govuk-fieldset" aria-describedby="actionTypes-hint">
+                <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">Record what you did</legend>
+                <div id="actionTypes-hint" class="govuk-hint">Open a category to see its actions. You can choose from more than one.</div>
+                {% for group in actionTypeGroups %}
+                  {% set groupItems = [] %}
+                  {% for item in group.items %}
+                    {% set added = groupItems.push({
+                      value: item.value,
+                      html: '<span class="govuk-visually-hidden">' + (group.name | escape) + ': </span>' + (item.text | escape),
+                      checked: item.checked
+                    }) %}
+                  {% endfor %}
+                  <details class="govuk-details app-action-group"{% if group.open %} open{% endif %}>
+                    <summary class="govuk-details__summary">
+                      <span class="govuk-details__summary-text">{{ group.name }}</span>
+                    </summary>
+                    <div class="govuk-details__text">
+                      {{ govukCheckboxes({
+                        idPrefix: "actionTypes" if loop.first else "actionTypes-group" + loop.index,
+                        name: "actionTypes",
+                        classes: "govuk-checkboxes--small",
+                        formGroup: { classes: "govuk-!-margin-bottom-0" },
+                        items: groupItems
+                      }) }}
+                    </div>
+                  </details>
+                {% endfor %}
+              </fieldset>
+            </div>
+            {{ govukButton({ text: "Record actions" }) }}
+          {% elif actionTypeItems | length %}
             {{ govukCheckboxes({
               idPrefix: "actionTypes",
               name: "actionTypes",

@@ -36,6 +36,7 @@ import {
   actionTypesController,
   addActionTypeController,
   setActionTypeActiveController,
+  setActionTypeCategoryController,
   outcomeReasonsController,
   addOutcomeReasonController,
   setOutcomeReasonActiveController
@@ -75,7 +76,7 @@ const menu = [
     text: 'Action types',
     href: '/admin/action-types',
     description:
-      'The actions caseworkers can record against a holding, such as "Updated SAM".'
+      'The actions caseworkers can record against a holding, such as "Updated SAM", and the categories that group them.'
   },
   {
     text: 'Outcome reasons',
@@ -212,6 +213,11 @@ export const admin = {
           method: 'POST',
           path: '/admin/action-types/{id}/active',
           ...setActionTypeActiveController
+        },
+        {
+          method: 'POST',
+          path: '/admin/action-types/{id}/category',
+          ...setActionTypeCategoryController
         },
         {
           method: 'GET',

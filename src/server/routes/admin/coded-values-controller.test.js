@@ -12,6 +12,7 @@ const json = (body, status = 200) =>
   })
 
 const entries = {
+  'action-categories': [],
   'action-types': [
     { id: 'a1', name: 'Phoned the keeper', isActive: true },
     { id: 'a2', name: '<b>Old</b> letter', isActive: false }
@@ -21,7 +22,7 @@ const entries = {
 }
 
 /** Lists come from the backend; a write is answered by `respond`, and recorded. */
-function stubBackend(respond = () => json({}, 201)) {
+function stubBackend(respond = () => json({}, 201), lists = entries) {
   const writes = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) => {
     const { pathname } = new URL(url)
@@ -34,9 +35,25 @@ function stubBackend(respond = () => json({}, 201)) {
       writes.push(write)
       return respond(write)
     }
-    return json(entries[pathname.slice('/v1/lists/'.length)] ?? [])
+    const name = pathname.slice('/v1/lists/'.length)
+    // As the backend answers a list it does not have.
+    return name in lists
+      ? json(lists[name])
+      : json({ title: 'Not found', status: 404 }, 404)
   })
   return writes
+}
+
+const categorisedEntries = {
+  'action-categories': [
+    { id: 'c2', name: 'Cattle unit', isActive: false },
+    { id: 'c1', name: 'Email', isActive: true }
+  ],
+  'action-types': [
+    { id: 'a1', name: 'Phoned the keeper', isActive: true },
+    { id: 'a3', name: 'Email added', isActive: true, categoryId: 'c1' },
+    { id: 'a4', name: 'Cattle unit added', isActive: true, categoryId: 'c2' }
+  ]
 }
 
 describe('#admin lists', () => {
@@ -206,5 +223,148 @@ describe('#admin lists', () => {
         body: { isActive: false }
       }
     ])
+  })
+
+  describe('Categories', () => {
+    const page = '/admin/action-types'
+
+    test('Should still list the action types when the backend predates categories', async () => {
+      const older = { ...entries }
+      delete older['action-categories']
+      stubBackend(undefined, older)
+
+      const { statusCode, result } = await get(page)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('tbody tr').first().text()).toContain('Phoned the keeper')
+      expect($('#category-new')).toHaveLength(0)
+    })
+
+    test('Should list the categories, then each action type by its category, those in none last', async () => {
+      stubBackend(undefined, categorisedEntries)
+
+      const $ = load((await get(page)).result)
+
+      expect(
+        $('main h2')
+          .map((_, heading) => $(heading).text())
+          .get()
+      ).toEqual(['Categories', 'Action types'])
+      const types = $('tbody')
+        .last()
+        .find('tr')
+        .map((_, row) => $(row).find('th').text())
+        .get()
+      expect(types).toEqual([
+        'Cattle unit added',
+        'Email added',
+        'Phoned the keeper'
+      ])
+      expect($('#category-a3').val()).toBe('c1')
+      expect($('#category-a1').val()).toBe('')
+      expect(
+        $('#category-a1 option')
+          .map((_, option) => $(option).text())
+          .get()
+      ).toEqual(['No category', 'Email'])
+      expect($('#category-a4 option:selected').text()).toBe('Cattle unit')
+    })
+
+    test('Should add an action type to the category chosen', async () => {
+      const writes = stubBackend(undefined, categorisedEntries)
+
+      const added = await post(page, page, {
+        list: 'action-types',
+        name: 'Email removed',
+        categoryId: 'c1'
+      })
+
+      expect(added.statusCode).toBe(statusCodes.found)
+      expect(writes).toEqual([
+        {
+          method: 'POST',
+          pathname: '/v1/lists/action-types',
+          body: { name: 'Email removed', categoryId: 'c1' }
+        }
+      ])
+    })
+
+    test('Should keep the category chosen when an action type is refused', async () => {
+      stubBackend(
+        () =>
+          json({ code: 'coded_value.duplicate_name' }, statusCodes.conflict),
+        categorisedEntries
+      )
+
+      const { statusCode, result } = await post(page, page, {
+        list: 'action-types',
+        name: 'Email added',
+        categoryId: 'c1'
+      })
+
+      expect(statusCode).toBe(statusCodes.badRequest)
+      const $ = load(result)
+      expect($('.govuk-error-summary').text()).toContain(
+        '"Email added" is already in the category'
+      )
+      expect($('#category-new').val()).toBe('c1')
+    })
+
+    test.each([
+      ['c1', 'c1', '"Phoned the keeper" moved to Email'],
+      ['', null, '"Phoned the keeper" now has no category']
+    ])(
+      'Should move an action type given category %o, and say so',
+      async (chosen, sent, message) => {
+        const writes = stubBackend(
+          () =>
+            json({
+              id: 'a1',
+              name: 'Phoned the keeper',
+              isActive: true,
+              categoryId: sent
+            }),
+          categorisedEntries
+        )
+
+        const moved = await post(page, `${page}/a1/category`, {
+          categoryId: chosen
+        })
+        const shown = await get(page, moved.cookies)
+
+        expect(moved.statusCode).toBe(statusCodes.found)
+        expect(moved.headers.location).toBe(page)
+        expect(writes).toEqual([
+          {
+            method: 'PUT',
+            pathname: '/v1/lists/action-types/a1/category',
+            body: { categoryId: sent }
+          }
+        ])
+        expect(
+          load(shown.result)('.govuk-notification-banner').text()
+        ).toContain(message)
+      }
+    )
+
+    test('Should say, against the action type, when its new category has one of that name', async () => {
+      stubBackend(
+        () =>
+          json({ code: 'coded_value.duplicate_name' }, statusCodes.conflict),
+        categorisedEntries
+      )
+
+      const { statusCode, result } = await post(page, `${page}/a1/category`, {
+        categoryId: 'c1'
+      })
+
+      expect(statusCode).toBe(statusCodes.badRequest)
+      const $ = load(result)
+      const message = 'That category already has an action type with this name'
+      expect($('.govuk-error-summary a').attr('href')).toBe('#category-a1')
+      expect($('.govuk-error-summary').text()).toContain(message)
+      expect($('#category-a1-error').text()).toContain(message)
+    })
   })
 })
