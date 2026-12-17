@@ -267,14 +267,7 @@ describe('#holding page', () => {
         $('#period option')
           .map((_, option) => $(option).text())
           .get()
-      ).toEqual([
-        'Select a period',
-        '7 days',
-        '14 days',
-        '30 days',
-        '90 days',
-        '6 months'
-      ])
+      ).toEqual(['Select a period', '7 days', '14 days', '30 days'])
     })
 
     test("Should not offer Can't resolve while it has no reason to choose", async () => {
