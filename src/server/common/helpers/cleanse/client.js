@@ -198,6 +198,9 @@ export function createCleanseClient(options = {}) {
 
       searchUsers: (query) => request('GET', '/v1/users', { query }),
 
+      setUserAssignable: (id, body) =>
+        change('PUT', `/v1/users/${segment(id)}/assignable`, body),
+
       getGroups: () => request('GET', '/v1/groups'),
 
       getGroupSummary: (groupId) =>

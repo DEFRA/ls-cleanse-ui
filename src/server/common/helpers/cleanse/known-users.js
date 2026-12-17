@@ -21,19 +21,29 @@ export async function knownUsers(client) {
   return users
 }
 
-/** People who share a name are told apart by email, or by ID when no email is recorded. */
+/**
+ * The people holdings can be given to, and whoever is chosen already even if they no longer can
+ * be, so a form never quietly drops them. People who share a name are told apart by email, or by
+ * ID when no email is recorded.
+ */
 export function userOptions(users, selected) {
+  const offered = users.filter(
+    (user) => user.isAssignable !== false || user.id === selected
+  )
   const nameCounts = new Map()
-  for (const user of users) {
+  for (const user of offered) {
     const name = user.fullName.trim().toLowerCase()
     nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1)
   }
-  return users.map((user) => ({
-    value: user.id,
-    text:
+  return offered.map((user) => {
+    const name =
       nameCounts.get(user.fullName.trim().toLowerCase()) > 1
         ? `${user.fullName} (${user.email ?? user.id})`
-        : user.fullName,
-    selected: selected === user.id
-  }))
+        : user.fullName
+    return {
+      value: user.id,
+      text: user.isAssignable === false ? `${name} (can't be assigned)` : name,
+      selected: selected === user.id
+    }
+  })
 }

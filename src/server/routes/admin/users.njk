@@ -12,7 +12,8 @@
   {% if error %}
     <p class="govuk-body">{{ error }}</p>
   {% else %}
-    <p class="govuk-body">Everyone issues can be assigned to: people who have signed in, and people added here or by a SPOL import before they first sign in. This is not a list of who may sign in, which is managed in Entra. All times are UTC.</p>
+    <p class="govuk-body">Everyone Cleanse knows about: people who have signed in, and people added here or by a SPOL import before they first sign in. This is not a list of who may sign in, which is managed in Entra. All times are UTC.</p>
+    <p class="govuk-body">Only people who can be assigned are offered when a holding is assigned. Untick anyone who should not be given holdings, such as an admin who does no casework. It changes nothing else they can do, and holdings already theirs stay theirs.</p>
     {{ govukButton({ text: "Add users", href: "/admin/users/add", classes: "govuk-button--secondary" }) }}
     {% if users | length %}
       <table class="govuk-table">
@@ -22,11 +23,12 @@
             <th scope="col" class="govuk-table__header">Full name</th>
             <th scope="col" class="govuk-table__header">Email</th>
             <th scope="col" class="govuk-table__header">Last logon (UTC)</th>
+            <th scope="col" class="govuk-table__header">Can be assigned</th>
           </tr>
         </thead>
         <tbody class="govuk-table__body">
           {% for user in users %}
-            <tr class="govuk-table__row">
+            <tr class="govuk-table__row" id="user-{{ user.id }}">
               <th scope="row" class="govuk-table__header">
                 {{ user.fullName }}
                 <span class="govuk-body-s app-user-id">ID: {{ user.id }}</span>
@@ -38,6 +40,25 @@
                 {% else %}
                   Never
                 {% endif %}
+              </td>
+              <td class="govuk-table__cell">
+                <form method="post" action="/admin/users/{{ user.id }}/assignable" class="app-assignable" data-module="app-assignable" novalidate>
+                  <input type="hidden" name="crumb" value="{{ crumb }}">
+                  <input type="hidden" name="page" value="{{ page }}">
+                  <div class="govuk-checkboxes govuk-checkboxes--small">
+                    <div class="govuk-checkboxes__item">
+                      <input class="govuk-checkboxes__input" id="assignable-{{ user.id }}" name="assignable" type="checkbox" value="true"{{ " checked" if user.isAssignable }}>
+                      <label class="govuk-label govuk-checkboxes__label" for="assignable-{{ user.id }}">
+                        <span class="govuk-visually-hidden">{{ user.fullName }} can be assigned holdings</span>
+                      </label>
+                    </div>
+                  </div>
+                  {{ govukButton({
+                    html: 'Save<span class="govuk-visually-hidden"> whether ' + (user.fullName | escape) + ' can be assigned</span>',
+                    classes: "govuk-button--secondary govuk-!-margin-bottom-0 app-assignable__save"
+                  }) }}
+                  <span class="govuk-body-s app-assignable__status" aria-live="polite"></span>
+                </form>
               </td>
             </tr>
           {% endfor %}

@@ -107,9 +107,9 @@
         {% endif %}
       </p>
       {% if job.fromDataset %}
-        <p class="govuk-body">Warnings do not prevent the rest of an item being applied. Everyone in Assigned to with an email address is added as a user first, so an address always matches. A name with no address that cannot be matched to exactly one user is kept as text; choose a user on the holding to link it to their account. Find an item in SharePoint by its ID.</p>
+        <p class="govuk-body">Warnings do not prevent the rest of an item being applied. Everyone in Assigned to with an email address is added as a user first, so an address always matches. A name with no address that cannot be matched to exactly one user is kept as text; choose a user on the holding to link it to their account. Someone an admin has said can't be assigned holdings leaves the holding unassigned. Find an item in SharePoint by its ID.</p>
       {% else %}
-        <p class="govuk-body">Warnings do not prevent the rest of a row being applied. If a name in Assigned to cannot be matched to exactly one user, it is kept as text; choose a user on the issue to link it to their account. An email address is always matched, and becomes a new user if nobody has it.</p>
+        <p class="govuk-body">Warnings do not prevent the rest of a row being applied. If a name in Assigned to cannot be matched to exactly one user, it is kept as text; choose a user on the issue to link it to their account. An email address is always matched, and becomes a new user if nobody has it. Someone an admin has said can't be assigned holdings leaves the holding unassigned.</p>
       {% endif %}
 
       <table class="govuk-table app-table--compact">

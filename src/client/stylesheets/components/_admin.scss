@@ -23,6 +23,22 @@
   overflow-wrap: anywhere;
 }
 
+// Whether someone can be assigned: the box, its Save button without JavaScript, and what happened.
+.app-assignable {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: govuk.govuk-spacing(2);
+
+  .govuk-checkboxes__item {
+    margin-bottom: 0;
+  }
+}
+
+.app-assignable__status {
+  margin: 0;
+}
+
 .app-status-summary .govuk-tag {
   margin-right: govuk.govuk-spacing(2);
 }

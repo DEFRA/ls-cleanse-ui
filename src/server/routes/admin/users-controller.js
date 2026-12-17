@@ -45,8 +45,11 @@ export const usersController = {
     return h.view('admin/users', {
       pageTitle: 'Users',
       notification: request.yar.flash('notification')[0] ?? null,
+      page: pageNumber,
       users: users.items.map((user) => ({
         ...user,
+        // A backend from before the switch says nothing, and then everyone can be assigned.
+        isAssignable: user.isAssignable !== false,
         lastLogon: user.lastLoggedInAtUtc
           ? utcDateTime.format(new Date(user.lastLoggedInAtUtc))
           : null
@@ -58,6 +61,44 @@ export const usersController = {
           ? `/admin/users?page=${pageNumber + 1}`
           : null
     })
+  }
+}
+
+/**
+ * Whether holdings can be assigned to someone. The page's script saves each tick as it is made
+ * and asks for JSON; without the script, each row's Save button posts and the page comes back.
+ */
+export const setUserAssignableController = {
+  async handler(request, h) {
+    const isAssignable = request.payload?.assignable === 'true'
+    const page = Math.max(1, Number.parseInt(request.payload?.page, 10) || 1)
+    const wantsJson = Boolean(
+      request.headers.accept?.includes('application/json')
+    )
+
+    let user
+    try {
+      user = await request.cleanse.setUserAssignable(request.params.id, {
+        isAssignable
+      })
+    } catch (error) {
+      if (!wantsJson || !(error instanceof CleanseApiError)) {
+        throw error
+      }
+      return h.response({ saved: false }).code(error.status)
+    }
+
+    if (wantsJson) {
+      return h.response({ saved: true, isAssignable: user.isAssignable })
+    }
+
+    request.yar.flash(
+      'notification',
+      user.isAssignable
+        ? `${user.fullName} can be assigned holdings`
+        : `${user.fullName} can no longer be assigned holdings`
+    )
+    return h.redirect(`/admin/users?page=${page}#user-${user.id}`)
   }
 }
 

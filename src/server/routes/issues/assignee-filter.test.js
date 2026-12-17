@@ -107,6 +107,41 @@ describe('Issue assignee filter', () => {
     expect(searchQuery().has('unassigned')).toBe(false)
   })
 
+  test('leaves out people who cannot be assigned, unless they are the one chosen', async () => {
+    const adminId = randomUUID()
+    fetch.mockImplementation(async (url) => {
+      if (String(url).includes('/v1/users?')) {
+        return json({
+          items: [
+            { id: userId, fullName: 'Case Worker' },
+            { id: adminId, fullName: 'Admin Only', isAssignable: false }
+          ],
+          totalCount: 2
+        })
+      }
+      return String(url).includes('/v1/issues?')
+        ? json({ items: [], totalCount: 0, pageNumber: 1, pageSize: 20 })
+        : json([])
+    })
+
+    const everyone = await server.inject({ url: '/issues', auth: signedIn })
+    const theirs = await server.inject({
+      url: `/issues?filtered=true&assignee=${adminId}`,
+      auth: signedIn
+    })
+
+    expect(everyone.result).toContain(`value="${userId}"`)
+    expect(everyone.result).not.toContain(`value="${adminId}"`)
+    expect(theirs.statusCode).toBe(200)
+    expect(theirs.result).toContain('Admin Only (can&#39;t be assigned)')
+    const searches = fetch.mock.calls.filter(([url]) =>
+      String(url).includes('/v1/issues?')
+    )
+    expect(new URL(searches.at(-1)[0]).searchParams.get('assignedUserId')).toBe(
+      adminId
+    )
+  })
+
   test('rejects unknown user choices explicitly instead of showing an unfiltered result', async () => {
     const response = await server.inject({
       url: `/issues?assignee=${randomUUID()}`,

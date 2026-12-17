@@ -119,7 +119,10 @@ describe('#createAnonymiser', () => {
         assignedUserId: real.id,
         assignedUserFullName: real.fullName,
         version: 1
-      })
+      }),
+      setUserAssignable: vi
+        .fn()
+        .mockResolvedValue({ ...real, isAssignable: false })
     }
     const wrapped = anonymiseClient(
       { forRequest: () => calls },
@@ -136,6 +139,13 @@ describe('#createAnonymiser', () => {
     const registered = await wrapped.registerUsers({ emails: [real.email] })
     expect(registered.created[0]).toEqual(fake)
     expect(registered.existing[0]).toEqual(fake)
+    const switched = await wrapped.setUserAssignable(fake.id, {
+      isAssignable: false
+    })
+    expect(calls.setUserAssignable).toHaveBeenCalledWith(real.id, {
+      isAssignable: false
+    })
+    expect(switched).toEqual({ ...fake, isAssignable: false })
     const shown = (await wrapped.searchIssues({})).items[0]
     const assigned = await wrapped.assignHolding({
       groupId: 'cts-sam',

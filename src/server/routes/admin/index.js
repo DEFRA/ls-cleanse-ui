@@ -29,7 +29,8 @@ import { resetController, performResetController } from './reset-controller.js'
 import {
   usersController,
   addUsersController,
-  registerUsersController
+  registerUsersController,
+  setUserAssignableController
 } from './users-controller.js'
 import {
   actionTypesController,
@@ -68,7 +69,7 @@ const menu = [
     text: 'Users',
     href: '/admin/users',
     description:
-      'Everyone holdings can be assigned to and when they last signed in, and a way to add people before they first sign in.'
+      'Everyone Cleanse knows about, whether holdings can be assigned to them and when they last signed in, and a way to add people before they first sign in.'
   },
   {
     text: 'Action types',
@@ -190,6 +191,11 @@ export const admin = {
           method: 'POST',
           path: '/admin/users/add',
           ...registerUsersController
+        },
+        {
+          method: 'POST',
+          path: '/admin/users/{id}/assignable',
+          ...setUserAssignableController
         },
 
         {

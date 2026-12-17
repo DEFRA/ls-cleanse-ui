@@ -126,8 +126,18 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json' }
   })
 
+const people = [
+  { id: ids.alice, fullName: 'Alice Smith' },
+  { id: ids.bob, fullName: 'Bob Jones' }
+]
+
 /** Answers each backend call the page makes, and records the writes. */
-function stubBackend({ current = holding, listsNow = lists, onWrite } = {}) {
+function stubBackend({
+  current = holding,
+  listsNow = lists,
+  onWrite,
+  users = people
+} = {}) {
   const writes = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) => {
     const { pathname } = new URL(url)
@@ -147,13 +157,7 @@ function stubBackend({ current = holding, listsNow = lists, onWrite } = {}) {
       return json(current)
     }
     if (pathname === '/v1/users') {
-      return json({
-        items: [
-          { id: ids.alice, fullName: 'Alice Smith' },
-          { id: ids.bob, fullName: 'Bob Jones' }
-        ],
-        totalCount: 2
-      })
+      return json({ items: users, totalCount: users.length })
     }
     if (pathname.startsWith('/v1/lists/')) {
       return json(listsNow[pathname.slice('/v1/lists/'.length)] ?? [])
@@ -308,6 +312,29 @@ describe('#holding page', () => {
         'Assigned to Alice Smith',
         'Rule 3: Phone call (1st Contact Date)'
       ])
+    })
+
+    test("Should offer only people who can be assigned, keeping the holding's own assignee", async () => {
+      stubBackend({
+        users: [
+          { id: ids.alice, fullName: 'Alice Smith', isAssignable: false },
+          { id: ids.bob, fullName: 'Bob Jones', isAssignable: true },
+          {
+            id: '99999999-9999-4999-8999-999999999999',
+            fullName: 'Carol Admin',
+            isAssignable: false
+          }
+        ]
+      })
+
+      const $ = load((await get()).result)
+
+      expect(
+        $('#userId option')
+          .map((_, option) => $(option).text())
+          .get()
+      ).toEqual(['Unassigned', "Alice Smith (can't be assigned)", 'Bob Jones'])
+      expect($('#userId option:selected').val()).toBe(ids.alice)
     })
 
     test('Should show the history, then the notes, in tabs with a count in each label', async () => {

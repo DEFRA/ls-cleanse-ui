@@ -9,6 +9,7 @@ import {
   Tabs
 } from 'govuk-frontend'
 
+import { initAssignableUsers } from './assignable-users.js'
 import { initGroupedTables } from './grouped-table.js'
 
 createAll(Button)
@@ -23,3 +24,4 @@ if (!document.querySelector('[data-module="app-dashboard"]')) {
 }
 
 initGroupedTables()
+initAssignableUsers()
