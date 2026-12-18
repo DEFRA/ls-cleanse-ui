@@ -14,7 +14,8 @@ const ids = {
   phoned: '33333333-3333-4333-8333-333333333333',
   updated: '44444444-4444-4444-8444-444444444444',
   fixed: '55555555-5555-4555-8555-555555555555',
-  died: '66666666-6666-4666-8666-666666666666'
+  died: '66666666-6666-4666-8666-666666666666',
+  email: '77777777-7777-4777-8777-777777777777'
 }
 
 const issue = (id, ruleNumber, workflowStatus, extra = {}) => ({
@@ -32,7 +33,7 @@ const issue = (id, ruleNumber, workflowStatus, extra = {}) => ({
     errorCode: `0${ruleNumber}`,
     errorDescription: `Finding ${ruleNumber}`,
     samFeatureName: 'Mount Farm',
-    ctsCountyName: 'Devon'
+    ctsLocationNumber: 'AH-01/036/8000'
   },
   ...extra
 })
@@ -40,7 +41,7 @@ const issue = (id, ruleNumber, workflowStatus, extra = {}) => ({
 const holding = {
   groupId: 'cts-sam',
   cph,
-  status: 'in-progress',
+  status: 'todo',
   suppressedUntilUtc: null,
   assignedTo: 'Alice Smith',
   assignedUserId: ids.alice,
@@ -48,7 +49,7 @@ const holding = {
   version: 2,
   issues: [
     issue('3-AAAA', '3', 'todo'),
-    issue('10-BBBB', '10', 'in-progress'),
+    issue('10-BBBB', '10', 'todo'),
     issue('1-CCCC', '1', 'resolved', {
       status: 'inactive',
       outcomeReason: 'Fixed in SAM',
@@ -114,9 +115,25 @@ const lists = {
     { id: ids.phoned, name: 'Phoned the keeper', isActive: true },
     { id: ids.updated, name: 'Updated SAM', isActive: true }
   ],
+  'action-categories': [],
   'resolved-reasons': [{ id: ids.fixed, name: 'Fixed in SAM', isActive: true }],
   'cant-resolve-reasons': [
     { id: ids.died, name: 'Keeper has died', isActive: true }
+  ]
+}
+
+/** One action type in a category, one in none. */
+const categorisedLists = {
+  ...lists,
+  'action-categories': [{ id: ids.email, name: 'Email', isActive: true }],
+  'action-types': [
+    { id: ids.phoned, name: 'Phoned the keeper', isActive: true },
+    {
+      id: ids.updated,
+      name: 'Email <updated>',
+      isActive: true,
+      categoryId: ids.email
+    }
   ]
 }
 
@@ -126,8 +143,18 @@ const json = (body, status = 200) =>
     headers: { 'content-type': 'application/json' }
   })
 
+const people = [
+  { id: ids.alice, fullName: 'Alice Smith' },
+  { id: ids.bob, fullName: 'Bob Jones' }
+]
+
 /** Answers each backend call the page makes, and records the writes. */
-function stubBackend({ current = holding, listsNow = lists, onWrite } = {}) {
+function stubBackend({
+  current = holding,
+  listsNow = lists,
+  onWrite,
+  users = people
+} = {}) {
   const writes = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init = {}) => {
     const { pathname } = new URL(url)
@@ -147,16 +174,14 @@ function stubBackend({ current = holding, listsNow = lists, onWrite } = {}) {
       return json(current)
     }
     if (pathname === '/v1/users') {
-      return json({
-        items: [
-          { id: ids.alice, fullName: 'Alice Smith' },
-          { id: ids.bob, fullName: 'Bob Jones' }
-        ],
-        totalCount: 2
-      })
+      return json({ items: users, totalCount: users.length })
     }
     if (pathname.startsWith('/v1/lists/')) {
-      return json(listsNow[pathname.slice('/v1/lists/'.length)] ?? [])
+      const name = pathname.slice('/v1/lists/'.length)
+      // As the backend answers a list it does not have.
+      return name in listsNow
+        ? json(listsNow[name])
+        : json({ title: 'Not found', status: 404 }, 404)
     }
     if (pathname.startsWith('/v1/issues/')) {
       return json(current.issues[0])
@@ -222,7 +247,7 @@ describe('#holding page', () => {
       const $ = load(result)
       expect($('h1').text()).toBe('Mount Farm')
       expect($('.govuk-caption-l').text()).toBe(`CPH ${cph}`)
-      expect($('main').text()).toContain('In progress')
+      expect($('main .app-tag-row').first().text()).toContain('To do')
       expect($('main').text()).toContain('2 open issues')
       expect($('main').text()).toContain('1 closed')
 
@@ -238,7 +263,7 @@ describe('#holding page', () => {
         false
       ])
       expect($('#issue-1-CCCC').text()).toContain('Reason: Fixed in SAM')
-      expect($('#issue-3-AAAA').text()).toContain('Devon')
+      expect($('#issue-3-AAAA').text()).toContain('AH-01/036/8000')
     })
 
     test('Should ask which status to give the selected issues, with the reasons for each outcome', async () => {
@@ -250,13 +275,7 @@ describe('#holding page', () => {
         $('input[name="workflowStatus"]')
           .map((_, radio) => $(radio).val())
           .get()
-      ).toEqual([
-        'in-progress',
-        'resolved',
-        'nonactionable',
-        'suppressed',
-        'todo'
-      ])
+      ).toEqual(['resolved', 'nonactionable', 'suppressed', 'todo'])
       expect(
         $('#resolvedReason option')
           .map((_, option) => $(option).text())
@@ -267,14 +286,7 @@ describe('#holding page', () => {
         $('#period option')
           .map((_, option) => $(option).text())
           .get()
-      ).toEqual([
-        'Select a period',
-        '7 days',
-        '14 days',
-        '30 days',
-        '90 days',
-        '6 months'
-      ])
+      ).toEqual(['Select a period', '7 days', '14 days', '30 days'])
     })
 
     test("Should not offer Can't resolve while it has no reason to choose", async () => {
@@ -302,11 +314,11 @@ describe('#holding page', () => {
           .get()
       ).toEqual([ids.phoned, ids.updated])
 
-      const notes = $('.app-notes__item')
+      const notes = $('#notes .app-notes__item')
       expect(notes.first().text()).toContain('Recorded: Phoned the keeper')
       expect(notes.last().text()).toContain('Comment on Rule 1')
 
-      const history = $('table tbody tr')
+      const history = $('#history table tbody tr')
         .map((_, row) => $(row).find('td').last().text().trim())
         .get()
       expect(history).toEqual([
@@ -315,6 +327,101 @@ describe('#holding page', () => {
         'Assigned to Alice Smith',
         'Rule 3: Phone call (1st Contact Date)'
       ])
+    })
+
+    test('Should list the actions plainly when the backend predates categories', async () => {
+      const older = { ...lists }
+      delete older['action-categories']
+      stubBackend({ listsNow: older })
+
+      const { statusCode, result } = await get()
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('details.app-action-group')).toHaveLength(0)
+      expect(
+        $('input[name="actionTypes"]')
+          .map((_, box) => $(box).val())
+          .get()
+      ).toEqual([ids.phoned, ids.updated])
+    })
+
+    test('Should group the actions under their categories, those in none last, all closed', async () => {
+      stubBackend({ listsNow: categorisedLists })
+
+      const { result } = await get()
+      const $ = load(result)
+
+      const groups = $('details.app-action-group')
+      expect(
+        groups.map((_, group) => $(group).find('summary').text().trim()).get()
+      ).toEqual(['Email', 'Other actions'])
+      expect(groups.filter('[open]')).toHaveLength(0)
+      expect(groups.first().find('input[name="actionTypes"]').attr('id')).toBe(
+        'actionTypes'
+      )
+      expect(groups.first().find('input[name="actionTypes"]').val()).toBe(
+        ids.updated
+      )
+      expect(groups.last().find('input[name="actionTypes"]').val()).toBe(
+        ids.phoned
+      )
+      expect(groups.first().find('label').text().trim()).toBe(
+        'Email: Email <updated>'
+      )
+      expect(result).toContain('Email &lt;updated&gt;')
+    })
+
+    test("Should offer only people who can be assigned, keeping the holding's own assignee", async () => {
+      stubBackend({
+        users: [
+          { id: ids.alice, fullName: 'Alice Smith', isAssignable: false },
+          { id: ids.bob, fullName: 'Bob Jones', isAssignable: true },
+          {
+            id: '99999999-9999-4999-8999-999999999999',
+            fullName: 'Carol Admin',
+            isAssignable: false
+          }
+        ]
+      })
+
+      const $ = load((await get()).result)
+
+      expect(
+        $('#userId option')
+          .map((_, option) => $(option).text())
+          .get()
+      ).toEqual(['Unassigned', "Alice Smith (can't be assigned)", 'Bob Jones'])
+      expect($('#userId option:selected').val()).toBe(ids.alice)
+    })
+
+    test('Should show the history, then the notes, in tabs with a count in each label', async () => {
+      stubBackend()
+
+      const $ = load((await get()).result)
+
+      const tabs = $('.govuk-tabs__tab')
+      expect(tabs.map((_, tab) => $(tab).text().trim()).get()).toEqual([
+        'History (4)',
+        'Notes (2)'
+      ])
+      expect(tabs.map((_, tab) => $(tab).attr('href')).get()).toEqual([
+        '#history',
+        '#notes'
+      ])
+      expect($('.govuk-tabs__list-item--selected').text().trim()).toBe(
+        'History (4)'
+      )
+    })
+
+    test('Should take notes only on the Notes tab, and post them back to it', async () => {
+      stubBackend()
+
+      const $ = load((await get()).result)
+
+      expect($('textarea')).toHaveLength(1)
+      expect($('#notes form textarea').attr('id')).toBe('noteText')
+      expect($('#notes form').attr('action')).toBe(`${page}#notes`)
     })
 
     test('Should answer a CPH with no issues with the page not found', async () => {
@@ -344,7 +451,7 @@ describe('#holding page', () => {
   })
 
   describe('Changing the status of the selected issues', () => {
-    test('Should give every selected issue the new status, reason and note in one call', async () => {
+    test('Should give every selected issue the new status and reason in one call, without a note', async () => {
       const writes = stubBackend()
 
       const { statusCode, headers } = await post({
@@ -367,9 +474,9 @@ describe('#holding page', () => {
           { id: '3-AAAA', expectedVersion: 3 },
           { id: '10-BBBB', expectedVersion: 3 }
         ],
-        reasonId: ids.fixed,
-        note: 'Fixed both in SAM'
+        reasonId: ids.fixed
       })
+      expect(writes[0].body).not.toHaveProperty('note')
     })
 
     test.each([14, 30])(
@@ -395,10 +502,15 @@ describe('#holding page', () => {
     test.each([
       [
         'no issue selected',
-        { workflowStatus: 'in-progress' },
+        { workflowStatus: 'resolved' },
         'Select the issues to update'
       ],
       ['no status chosen', { issues: '3:3-AAAA' }, 'Select a new status'],
+      [
+        'In progress, which is retired',
+        { issues: '3:3-AAAA', workflowStatus: 'in-progress' },
+        'Select a new status'
+      ],
       [
         "Can't resolve without a reason",
         { issues: '3:3-AAAA', workflowStatus: 'nonactionable' },
@@ -440,8 +552,7 @@ describe('#holding page', () => {
       const { result } = await post({
         form: 'issues',
         issues: '3:1-CCCC',
-        workflowStatus: 'nonactionable',
-        note: 'Tried everything'
+        workflowStatus: 'nonactionable'
       })
 
       const $ = load(result)
@@ -450,7 +561,6 @@ describe('#holding page', () => {
       expect(
         $('input[name="workflowStatus"][value="nonactionable"]').is(':checked')
       ).toBe(true)
-      expect($('#issuesNote').text()).toBe('Tried everything')
     })
 
     test('Should say so, and change nothing, when an issue has changed since the page was shown', async () => {
@@ -469,7 +579,7 @@ describe('#holding page', () => {
       const { statusCode, result } = await post({
         form: 'issues',
         issues: '3:3-AAAA',
-        workflowStatus: 'in-progress'
+        workflowStatus: 'resolved'
       })
 
       expect(statusCode).toBe(statusCodes.conflict)
@@ -541,7 +651,7 @@ describe('#holding page', () => {
       )
     })
 
-    test('Should record each ticked action, with the note', async () => {
+    test('Should record each ticked action, without a note', async () => {
       const writes = stubBackend({
         onWrite: () =>
           json(
@@ -562,10 +672,10 @@ describe('#holding page', () => {
         body: {
           groupId: 'cts-sam',
           cph,
-          actionTypeIds: [ids.phoned, ids.updated],
-          note: 'No answer'
+          actionTypeIds: [ids.phoned, ids.updated]
         }
       })
+      expect(writes[0].body).not.toHaveProperty('note')
     })
 
     test('Should ask for an action when none is ticked', async () => {
@@ -577,6 +687,40 @@ describe('#holding page', () => {
       expect(result).toContain('Select at least one action')
       expect(writes).toHaveLength(0)
     })
+
+    test.each([
+      ['none is ticked', [], undefined, ['Email']],
+      [
+        'the backend refuses one',
+        [ids.phoned],
+        () => json({ detail: 'Choose another action' }, 400),
+        ['Email', 'Other actions']
+      ]
+    ])(
+      'Should open the first group, and those ticked, when %s',
+      async (_, actionTypes, onWrite, open) => {
+        stubBackend({ listsNow: categorisedLists, onWrite })
+
+        const { statusCode, result } = await post({
+          form: 'actions',
+          actionTypes
+        })
+
+        expect(statusCode).toBe(statusCodes.badRequest)
+        const $ = load(result)
+        expect($('.govuk-error-summary a').attr('href')).toBe('#actionTypes')
+        expect(
+          $('details.app-action-group[open] summary')
+            .map((_, summary) => $(summary).text().trim())
+            .get()
+        ).toEqual(open)
+        expect(
+          $('input[name="actionTypes"]:checked')
+            .map((_, box) => $(box).val())
+            .get()
+        ).toEqual(actionTypes)
+      }
+    )
 
     test('Should add a note, and refuse an empty one', async () => {
       const writes = stubBackend({ onWrite: () => json({ id: 'n3' }, 201) })
@@ -592,6 +736,32 @@ describe('#holding page', () => {
         pathname: '/v1/holdings/notes',
         body: { groupId: 'cts-sam', cph, text: 'Rang the keeper' }
       })
+    })
+
+    test('Should go back to the Notes tab after adding a note', async () => {
+      stubBackend({ onWrite: () => json({ id: 'n3' }, 201) })
+
+      const { statusCode, headers } = await post({
+        form: 'note',
+        text: 'Rang the keeper'
+      })
+
+      expect(statusCode).toBe(statusCodes.found)
+      expect(headers.location).toBe(`${page}#notes`)
+    })
+
+    test('Should show a refused note again as it was typed, line breaks included', async () => {
+      const writes = stubBackend()
+      const text = `Rang the keeper.\r\nNo answer.\r\n${'x'.repeat(2000)}`
+
+      const { statusCode, result } = await post({ form: 'note', text })
+
+      expect(statusCode).toBe(statusCodes.badRequest)
+      expect(result).toContain('A note can be up to 2,000 characters')
+      expect(load(result)('#noteText').text()).toBe(
+        text.replaceAll('\r\n', '\n')
+      )
+      expect(writes).toHaveLength(0)
     })
 
     test('Should say what was done after the change', async () => {

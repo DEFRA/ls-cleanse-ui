@@ -11,7 +11,7 @@ const summary = {
   inactiveIssues: 2,
   breakdown: [
     { status: 'active', workflowStatus: 'todo', count: 7 },
-    { status: 'active', workflowStatus: 'in-progress', count: 3 },
+    { status: 'active', workflowStatus: 'suppressed', count: 3 },
     { status: 'inactive', workflowStatus: 'resolved', count: 2 }
   ],
   latestRun: null
@@ -58,9 +58,9 @@ describe('#homeController', () => {
       auth: signedIn
     })
 
-    // 7 todo + 3 in progress are open; the 2 inactive resolved must not be counted as active.
+    // The 7 To do are open, the 3 suppressed are not, and the 2 inactive are not active at all.
     expect(result).toEqual(
-      expect.stringContaining('10 of 10 active issues still need work.')
+      expect.stringContaining('7 of 10 active issues still need work.')
     )
   })
 })

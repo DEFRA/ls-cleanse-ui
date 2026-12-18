@@ -5,6 +5,7 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
 {% from "govuk/components/tag/macro.njk" import govukTag %}
 
 {% block backLink %}
@@ -27,15 +28,24 @@
     <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
     <p class="govuk-body">{{ intro }}</p>
 
-    {% for section in sections %}
+  </div>
+</div>
+
+{% for section in sections %}
+  {# A table with a category to choose on each row needs the full width; the rest reads better narrower. #}
+  <div class="govuk-grid-row">
+    <div class="{{ 'govuk-grid-column-full' if section.categoryColumn else 'govuk-grid-column-two-thirds' }}">
       <h2 class="govuk-heading-m" id="{{ section.list }}">{{ section.heading }}</h2>
 
       {% if section.entries | length %}
         <table class="govuk-table">
-          <caption class="govuk-visually-hidden">{{ section.heading }}, in alphabetical order</caption>
+          <caption class="govuk-visually-hidden">{{ section.heading }}, {{ "by category, then in" if section.categoryColumn else "in" }} alphabetical order</caption>
           <thead class="govuk-table__head">
             <tr class="govuk-table__row">
               <th scope="col" class="govuk-table__header">Name</th>
+              {% if section.categoryColumn %}
+                <th scope="col" class="govuk-table__header">Category</th>
+              {% endif %}
               <th scope="col" class="govuk-table__header">Status</th>
               <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Change</span></th>
             </tr>
@@ -44,6 +54,25 @@
             {% for entry in section.entries %}
               <tr class="govuk-table__row">
                 <th scope="row" class="govuk-table__header">{{ entry.name }}</th>
+                {% if section.categoryColumn %}
+                  <td class="govuk-table__cell">
+                    <form method="post" action="{{ path }}/{{ entry.id }}/category" class="app-category-move" novalidate>
+                      <input type="hidden" name="crumb" value="{{ crumb }}">
+                      {{ govukSelect({
+                        id: "category-" + entry.id,
+                        name: "categoryId",
+                        label: { text: "Category for " + entry.name, classes: "govuk-visually-hidden" },
+                        items: entry.categoryItems,
+                        errorMessage: { text: entry.error } if entry.error,
+                        formGroup: { classes: "govuk-!-margin-bottom-0" }
+                      }) }}
+                      {{ govukButton({
+                        html: 'Move<span class="govuk-visually-hidden"> ' + (entry.name | escape) + '</span>',
+                        classes: "govuk-button--secondary govuk-!-margin-bottom-0"
+                      }) }}
+                    </form>
+                  </td>
+                {% endif %}
                 <td class="govuk-table__cell">
                   {{ govukTag({
                     text: "Active" if entry.isActive else "Inactive",
@@ -68,7 +97,11 @@
       {% else %}
         <p class="govuk-body">None yet.</p>
       {% endif %}
+    </div>
+  </div>
 
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
       <form method="post" action="{{ path }}" novalidate class="govuk-!-margin-bottom-9">
         <input type="hidden" name="crumb" value="{{ crumb }}">
         <input type="hidden" name="list" value="{{ section.list }}">
@@ -77,14 +110,21 @@
           name: "name",
           value: section.name,
           label: { text: section.addLabel, classes: "govuk-label--s" },
-          hint: { text: "Up to 100 characters. Each name can only be in the list once." },
+          hint: { text: "Up to 100 characters. Each name can be in a category only once." if section.categoryColumn else "Up to 100 characters. Each name can only be in the list once." },
           errorMessage: { text: section.error } if section.error
         }) }}
+        {% if section.newCategoryItems %}
+          {{ govukSelect({
+            id: "category-new",
+            name: "categoryId",
+            label: { text: "Category (optional)" },
+            items: section.newCategoryItems
+          }) }}
+        {% endif %}
         {{ govukButton({ text: "Add", classes: "govuk-button--secondary" }) }}
       </form>
-    {% endfor %}
-
+    </div>
   </div>
-</div>
+{% endfor %}
 
 {% endblock %}

@@ -24,7 +24,7 @@ import {
   previousPeriod
 } from './format.js'
 
-const openStates = ['todo', 'in-progress']
+const openStates = ['todo']
 
 const waterfallReasons = {
   raised: 'Raised',
@@ -1521,12 +1521,6 @@ function backlogTab(doc, model, panel, actions) {
       label: 'To do',
       style: statusStyle('todo'),
       values: age.map((band) => band.todo)
-    },
-    {
-      key: 'inProgress',
-      label: 'In progress',
-      style: statusStyle('in-progress'),
-      values: age.map((band) => band.inProgress)
     }
   ]
   const tooNew = sumOf(age.map((band) => band.tooNewToList))
@@ -1545,11 +1539,10 @@ function backlogTab(doc, model, panel, actions) {
           series: ageSeries
         }),
       table: {
-        columns: ['Age', 'To do', 'In progress', 'Too new to list'],
+        columns: ['Age', 'To do', 'Too new to list'],
         rows: age.map((band) => [
           ageBands[band.band] ?? band.band,
           band.todo,
-          band.inProgress,
           band.tooNewToList
         ])
       }
@@ -1563,12 +1556,6 @@ function backlogTab(doc, model, panel, actions) {
         label: 'To do',
         style: statusStyle('todo'),
         values: backlog.byRule.map((rule) => rule.todo)
-      },
-      {
-        key: 'inProgress',
-        label: 'In progress',
-        style: statusStyle('in-progress'),
-        values: backlog.byRule.map((rule) => rule.inProgress)
       }
     ]
     charts.append(
@@ -1595,11 +1582,10 @@ function backlogTab(doc, model, panel, actions) {
               })
           }),
         table: {
-          columns: ['Rule', 'To do', 'In progress'],
+          columns: ['Rule', 'To do'],
           rows: backlog.byRule.map((rule) => [
             ruleName(rules, rule.ruleId),
-            rule.todo,
-            rule.inProgress
+            rule.todo
           ])
         }
       })
@@ -1645,7 +1631,7 @@ function backlogTab(doc, model, panel, actions) {
     words.append(
       el(doc, 'span', 'govuk-visually-hidden', 'Warning'),
       doc.createTextNode(
-        `${plural(stalled.count, 'holding')} ${stalled.count === 1 ? 'is' : 'are'} In progress with nothing recorded against ${stalled.count === 1 ? 'it' : 'them'} in Cleanse for ${plural(stalled.days, 'day')} or more.`
+        `${plural(stalled.count, 'assigned holding')} ${stalled.count === 1 ? 'has' : 'have'} had nothing recorded against ${stalled.count === 1 ? 'it' : 'them'} in Cleanse for ${plural(stalled.days, 'day')} or more.`
       )
     )
     warning.append(icon, words)
@@ -1661,7 +1647,7 @@ function backlogTab(doc, model, panel, actions) {
         doc,
         'p',
         'govuk-body',
-        `No holdings have been In progress without anything recorded for ${plural(stalled.days, 'day')} or more.`
+        `No assigned holding has gone ${plural(stalled.days, 'day')} or more without anything recorded against it.`
       )
     )
   }

@@ -63,6 +63,7 @@ const passThroughMethods = new Set([
   'listCodedValues',
   'addCodedValue',
   'setCodedValueActive',
+  'setCodedValueCategory',
   // A number of days and two switches.
   'getSettings',
   'updateSettings',
@@ -371,6 +372,7 @@ export function createAnonymiser(key, { maxRemembered = 50000 } = {}) {
     registerUsers: (value) =>
       rewrite(value, { created: users, existing: users }),
     searchUsers: page(user),
+    setUserAssignable: user,
     getGroupSummary: (value) => rewrite(value, { latestRun: run }),
     searchIssues: page(issue),
     searchIssuesByCph: page(cphGroup),
@@ -484,6 +486,12 @@ export function anonymiseClient(client, anonymiser) {
             userId: anonymiser.realSearchTerm(body.userId)
           })
         )
+    }
+
+    // The user is named by the fake id the Users page showed.
+    if (name === 'setUserAssignable') {
+      return async (id, body) =>
+        transform(await method(anonymiser.realSearchTerm(id), body))
     }
 
     if (holdingWrites.has(name)) {

@@ -5,7 +5,6 @@
  */
 export const statusStyles = {
   todo: { label: 'To do', colour: '#1d70b8', pattern: 'solid' },
-  'in-progress': { label: 'In progress', colour: '#4c2c92', pattern: 'hatch' },
   suppressed: { label: 'Suppressed', colour: '#806400', pattern: 'dots' },
   resolved: { label: 'Resolved', colour: '#00703c', pattern: 'solid' },
   nonactionable: {

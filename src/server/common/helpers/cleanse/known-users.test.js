@@ -53,4 +53,21 @@ describe('Known user choices', () => {
     })
     expect(options[2].text).toBe('Unique Name')
   })
+
+  test('offers only people who can be assigned, and whoever is chosen already', () => {
+    const users = [
+      { id: 'admin', fullName: 'Admin Only', isAssignable: false },
+      { id: 'caseworker', fullName: 'Case Worker', isAssignable: true },
+      { id: 'older', fullName: 'From An Older Backend' }
+    ]
+    expect(userOptions(users, '').map((option) => option.value)).toEqual([
+      'caseworker',
+      'older'
+    ])
+    expect(userOptions(users, 'admin')[0]).toEqual({
+      value: 'admin',
+      text: "Admin Only (can't be assigned)",
+      selected: true
+    })
+  })
 })

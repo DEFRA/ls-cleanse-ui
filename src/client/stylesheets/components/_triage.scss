@@ -199,6 +199,16 @@
   background-color: govuk.govuk-colour("black", $variant: "tint-95");
 }
 
+// Action types grouped by category under "Record what you did": stacked closely, as one list.
+.app-action-group {
+  margin-bottom: govuk.govuk-spacing(2);
+
+  .govuk-details__text {
+    padding-top: govuk.govuk-spacing(2);
+    padding-bottom: govuk.govuk-spacing(2);
+  }
+}
+
 .app-notes {
   margin-top: govuk.govuk-spacing(4);
 }

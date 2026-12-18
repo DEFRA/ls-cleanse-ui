@@ -8,6 +8,7 @@ import {
 } from '../issues/presenter.js'
 import { issuesBackLink } from '../issues/list-controller.js'
 import { CleanseApiError } from '#/server/common/helpers/cleanse/client.js'
+import { listActionCategories } from '#/server/common/helpers/cleanse/action-categories.js'
 import {
   knownUsers,
   userOptions
@@ -94,17 +95,62 @@ const reasonItems = (entries, selected, prompt) => [
 
 async function load(request) {
   const { groupId, cph } = holdingOf(request)
-  const [holding, users, actionTypes, resolvedReasons, cantResolveReasons] =
-    await Promise.all([
-      request.cleanse.getHolding(groupId, cph),
-      knownUsers(request.cleanse),
-      request.cleanse.listCodedValues('action-types', { activeOnly: true }),
-      request.cleanse.listCodedValues('resolved-reasons', { activeOnly: true }),
-      request.cleanse.listCodedValues('cant-resolve-reasons', {
-        activeOnly: true
-      })
-    ])
-  return { holding, users, actionTypes, resolvedReasons, cantResolveReasons }
+  const [
+    holding,
+    users,
+    actionTypes,
+    actionCategories,
+    resolvedReasons,
+    cantResolveReasons
+  ] = await Promise.all([
+    request.cleanse.getHolding(groupId, cph),
+    knownUsers(request.cleanse),
+    request.cleanse.listCodedValues('action-types', { activeOnly: true }),
+    listActionCategories(request.cleanse, { activeOnly: true }),
+    request.cleanse.listCodedValues('resolved-reasons', { activeOnly: true }),
+    request.cleanse.listCodedValues('cant-resolve-reasons', {
+      activeOnly: true
+    })
+  ])
+  return {
+    holding,
+    users,
+    actionTypes,
+    actionCategories,
+    resolvedReasons,
+    cantResolveReasons
+  }
+}
+
+/**
+ * The action types under their categories, in the categories' order, with those in none at the
+ * end. A group opens when one of its boxes is ticked, so a refused form shows what was chosen,
+ * and the first group opens on refusal because the error summary links to its first box.
+ * Empty while no action type has a category: then the form lists them plainly, as it always has.
+ */
+function actionGroups(types, categories, chosen, refused) {
+  if (!types.some((type) => type.categoryId)) {
+    return []
+  }
+  const known = new Set(categories.map((category) => category.id))
+  const groupOf = (type) =>
+    known.has(type.categoryId) ? type.categoryId : null
+  return [...categories, { id: null, name: 'Other actions' }]
+    .map((category) => ({
+      name: category.name,
+      items: types
+        .filter((type) => groupOf(type) === category.id)
+        .map((type) => ({
+          value: type.id,
+          text: type.name,
+          checked: chosen.includes(type.id)
+        }))
+    }))
+    .filter((group) => group.items.length > 0)
+    .map((group, index) => ({
+      ...group,
+      open: group.items.some((item) => item.checked) || (refused && index === 0)
+    }))
 }
 
 /**
@@ -201,15 +247,21 @@ async function render(
           values.form === 'actions' &&
           (values.actionTypes ?? []).includes(type.id)
       })),
+      actionTypeGroups: actionGroups(
+        data.actionTypes,
+        data.actionCategories,
+        values.form === 'actions' ? (values.actionTypes ?? []) : [],
+        values.form === 'actions' && errors.length > 0
+      ),
       notes: holding.notes.map((note) => presentNote(note, issuesById)),
       history: holding.history.map((event) => presentEvent(event, issuesById))
     })
     .code(statusCode)
 }
 
-function flashAndReturn(request, h, message) {
+function flashAndReturn(request, h, message, fragment = '') {
   request.yar.flash('notification', message)
-  return h.redirect(holdingPath(request.params.cph))
+  return h.redirect(holdingPath(request.params.cph) + fragment)
 }
 
 /** The one API failure a caseworker can act on: someone else got there first. */
@@ -227,8 +279,7 @@ function validateUpdate(payload, current) {
     workflowStatus: trimmed(payload.workflowStatus),
     resolvedReason: trimmed(payload.resolvedReason),
     cantResolveReason: trimmed(payload.cantResolveReason),
-    period: trimmed(payload.period),
-    note: trimmed(payload.note)
+    period: trimmed(payload.period)
   }
   const selection = toArray(payload.issues).map(readSelection)
   values.issues = selection.filter(Boolean).map((issue) => issue.id)
@@ -271,14 +322,6 @@ function validateUpdate(payload, current) {
     errors.push({
       text: 'Select a reason from the list',
       href: '#workflowStatus'
-    })
-  }
-
-  if (values.note.length > noteLimit) {
-    errors.push({
-      text: 'A note can be up to 2,000 characters',
-      href: '#issuesNote',
-      field: 'issuesNote'
     })
   }
 
@@ -329,8 +372,7 @@ async function updateIssues(request, h) {
       reasonId: reasonId || undefined,
       suppressUntilUtc: period
         ? addDays(new Date(), period.days).toISOString()
-        : undefined,
-      note: values.note || undefined
+        : undefined
     })
   } catch (error) {
     if (isConflict(error)) {
@@ -426,22 +468,14 @@ async function assign(request, h) {
 async function recordActions(request, h) {
   const { groupId, cph } = holdingOf(request)
   const actionTypes = toArray(request.payload?.actionTypes).map(String)
-  const note = trimmed(request.payload?.note)
-  const values = { form: 'actions', actionTypes, note }
-  const errors = []
+  const values = { form: 'actions', actionTypes }
 
   if (actionTypes.length === 0 || actionTypes.some((id) => !guid.test(id))) {
-    errors.push({ text: 'Select at least one action', href: '#actionTypes' })
-  }
-  if (note.length > noteLimit) {
-    errors.push({
-      text: 'A note can be up to 2,000 characters',
-      href: '#actionsNote',
-      field: 'actionsNote'
+    return render(request, h, {
+      errors: [{ text: 'Select at least one action', href: '#actionTypes' }],
+      values,
+      statusCode: 400
     })
-  }
-  if (errors.length) {
-    return render(request, h, { errors, values, statusCode: 400 })
   }
 
   let recorded
@@ -449,8 +483,7 @@ async function recordActions(request, h) {
     recorded = await request.cleanse.recordHoldingActions({
       groupId,
       cph,
-      actionTypeIds: actionTypes,
-      note: note || undefined
+      actionTypeIds: actionTypes
     })
   } catch (error) {
     if (isRefused(error)) {
@@ -490,7 +523,7 @@ async function addNote(request, h) {
   }
 
   await request.cleanse.addHoldingNote({ groupId, cph, text })
-  return flashAndReturn(request, h, 'Note added')
+  return flashAndReturn(request, h, 'Note added', '#notes')
 }
 
 const forms = {

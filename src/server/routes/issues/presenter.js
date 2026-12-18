@@ -85,13 +85,22 @@ const identityKeys = new Set([
   'errorDescription'
 ])
 
+/** Keys caseworkers don't need, though the rules still use them. */
+const hiddenKeys = new Set([
+  'ctsCountyName',
+  'ctsPremisesType',
+  'ctsGroupsMatchingSam',
+  'ctsCorrespondenceSource',
+  'samHoldingId',
+  'samPostcodeKnownToCts'
+])
+
+const isEvidence = (key) => !identityKeys.has(key) && !hiddenKeys.has(key)
+
 const labels = {
   ctsLocationNumber: 'Location number',
-  ctsPremisesType: 'Premises type',
-  ctsCountyName: 'County',
   ctsKeeperSurname: 'Keeper surname',
   ctsKeeperPostCode: 'Postcode',
-  samHoldingId: 'Holding ID',
   samFeatureName: 'Holding name',
   samSpeciesCodes: 'Species recorded',
   samHoldsSomeCtsEmails: 'Holds any of the CTS emails',
@@ -109,7 +118,7 @@ function humanise(key) {
 
 function rowsFor(context, prefix) {
   return Object.entries(context)
-    .filter(([key]) => !identityKeys.has(key) && key.startsWith(prefix))
+    .filter(([key]) => isEvidence(key) && key.startsWith(prefix))
     .map(([key, value]) => ({
       key: { text: labels[key] ?? humanise(key) },
       value: { text: value }
@@ -126,9 +135,7 @@ export function presentEvidence(issue) {
   const other = Object.entries(context)
     .filter(
       ([key]) =>
-        !identityKeys.has(key) &&
-        !key.startsWith('cts') &&
-        !key.startsWith('sam')
+        isEvidence(key) && !key.startsWith('cts') && !key.startsWith('sam')
     )
     .map(([key, value]) => ({
       key: { text: labels[key] ?? humanise(key) },

@@ -29,12 +29,14 @@ import { resetController, performResetController } from './reset-controller.js'
 import {
   usersController,
   addUsersController,
-  registerUsersController
+  registerUsersController,
+  setUserAssignableController
 } from './users-controller.js'
 import {
   actionTypesController,
   addActionTypeController,
   setActionTypeActiveController,
+  setActionTypeCategoryController,
   outcomeReasonsController,
   addOutcomeReasonController,
   setOutcomeReasonActiveController
@@ -68,13 +70,13 @@ const menu = [
     text: 'Users',
     href: '/admin/users',
     description:
-      'Everyone holdings can be assigned to and when they last signed in, and a way to add people before they first sign in.'
+      'Everyone Cleanse knows about, whether holdings can be assigned to them and when they last signed in, and a way to add people before they first sign in.'
   },
   {
     text: 'Action types',
     href: '/admin/action-types',
     description:
-      'The actions caseworkers can record against a holding, such as "Updated SAM".'
+      'The actions caseworkers can record against a holding, such as "Updated SAM", and the categories that group them.'
   },
   {
     text: 'Outcome reasons',
@@ -191,6 +193,11 @@ export const admin = {
           path: '/admin/users/add',
           ...registerUsersController
         },
+        {
+          method: 'POST',
+          path: '/admin/users/{id}/assignable',
+          ...setUserAssignableController
+        },
 
         {
           method: 'GET',
@@ -206,6 +213,11 @@ export const admin = {
           method: 'POST',
           path: '/admin/action-types/{id}/active',
           ...setActionTypeActiveController
+        },
+        {
+          method: 'POST',
+          path: '/admin/action-types/{id}/category',
+          ...setActionTypeCategoryController
         },
         {
           method: 'GET',

@@ -198,6 +198,9 @@ export function createCleanseClient(options = {}) {
 
       searchUsers: (query) => request('GET', '/v1/users', { query }),
 
+      setUserAssignable: (id, body) =>
+        change('PUT', `/v1/users/${segment(id)}/assignable`, body),
+
       getGroups: () => request('GET', '/v1/groups'),
 
       getGroupSummary: (groupId) =>
@@ -236,6 +239,13 @@ export function createCleanseClient(options = {}) {
 
       setCodedValueActive: (list, id, body) =>
         change('PUT', `/v1/lists/${segment(list)}/${segment(id)}/active`, body),
+
+      setCodedValueCategory: (list, id, body) =>
+        change(
+          'PUT',
+          `/v1/lists/${segment(list)}/${segment(id)}/category`,
+          body
+        ),
 
       getSettings: () => request('GET', '/v1/settings'),
 

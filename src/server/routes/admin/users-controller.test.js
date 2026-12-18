@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { vi } from 'vitest'
+import { load } from 'cheerio'
 import { config } from '#/config/config.js'
 import { createServer } from '#/server/server.js'
 import { signedInAsAdmin } from '#/test-helpers/sign-in.js'
@@ -93,6 +94,75 @@ describe('Users administration', () => {
       expect(home.result).toContain('href="/admin/users"')
     }
   )
+
+  test('shows who can be assigned, and saves a change from the form or the page script', async () => {
+    const id = randomUUID()
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url, options) =>
+        options?.method === 'PUT'
+          ? json({
+              id,
+              fullName: 'Jen Graham',
+              isAssignable: JSON.parse(options.body).isAssignable
+            })
+          : json({
+              items: [
+                { id, fullName: 'Jen Graham', isAssignable: false },
+                { id: randomUUID(), fullName: 'From An Older Backend' }
+              ],
+              totalCount: 2
+            })
+      )
+    const page = await server.inject({
+      url: '/admin/users',
+      auth: signedInAsAdmin
+    })
+    expect(page.result).toContain(
+      `id="assignable-${id}" name="assignable" type="checkbox" value="true">`
+    )
+    expect(page.result).toContain(
+      'name="assignable" type="checkbox" value="true" checked>'
+    )
+    const cookie = page.headers['set-cookie']?.[0].split(';')[0]
+    const crumb = /name="crumb" value="([^"]+)"/.exec(page.result)?.[1]
+    const post = (payload, headers = {}) =>
+      server.inject({
+        method: 'POST',
+        url: `/admin/users/${id}/assignable`,
+        auth: signedInAsAdmin,
+        headers: { cookie, ...headers },
+        payload: { crumb, page: '3', ...payload }
+      })
+
+    const byForm = await post({ assignable: 'true' })
+    const byScript = await post({}, { accept: 'application/json' })
+
+    expect(byForm.statusCode).toBe(302)
+    expect(byForm.headers.location).toBe(`/admin/users?page=3#user-${id}`)
+    const session = byForm.headers['set-cookie']?.[0].split(';')[0] ?? cookie
+    const after = await server.inject({
+      url: '/admin/users',
+      auth: signedInAsAdmin,
+      headers: { cookie: session }
+    })
+    expect(load(after.result)('.govuk-notification-banner').text()).toContain(
+      'Jen Graham can be assigned holdings'
+    )
+    expect(byScript.statusCode).toBe(200)
+    expect(JSON.parse(byScript.payload)).toEqual({
+      saved: true,
+      isAssignable: false
+    })
+    const saves = fetch.mock.calls.filter(
+      ([, options]) => options?.method === 'PUT'
+    )
+    expect(new URL(saves[0][0]).pathname).toBe(`/v1/users/${id}/assignable`)
+    expect(saves.map(([, options]) => JSON.parse(options.body))).toEqual([
+      { isAssignable: true },
+      { isAssignable: false }
+    ])
+  })
 
   test('does not expose the directory before sign-in', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
