@@ -67,6 +67,12 @@
         ]
       }) }}
 
+      {% if report.beforeStatistics %}
+        {{ govukInsetText({
+          text: "This import ran before Cleanse raised issues from SPOL and kept an import's full statistics, so it shows only what it counted then. Its items with no matching issue include those closed in SPOL, which are now ignored, and those still open, which now become issues from SPOL. It recorded contact dates as issue history rather than as actions. Process the dataset again for the full report."
+        }) }}
+      {% endif %}
+
       <h2 class="govuk-heading-m">Items</h2>
       {{ govukSummaryList({ rows: report.items }) }}
     {% else %}
@@ -182,8 +188,10 @@
         {{ govukSummaryList({ rows: report.holdings }) }}
       {% endif %}
 
-      <h2 class="govuk-heading-m">Actions</h2>
-      {{ govukSummaryList({ rows: report.actions }) }}
+      {% if report.actions %}
+        <h2 class="govuk-heading-m">Actions</h2>
+        {{ govukSummaryList({ rows: report.actions }) }}
+      {% endif %}
 
       <h2 class="govuk-heading-m">Users</h2>
       {{ govukSummaryList({ rows: report.users }) }}

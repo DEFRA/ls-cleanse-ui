@@ -71,48 +71,59 @@ function spolIssuesRow(total) {
 }
 
 /**
- * What a dataset's processing did, laid out for its report. The detail comes from the job's
- * statistics, which a processing run from before they were kept does not have, so it shows only
- * the counts.
+ * What a dataset's processing did, laid out for its report. A run from before Cleanse raised
+ * issues from SPOL has no statistics, and counted only what it applied and what matched no issue,
+ * open or closed in SPOL alike, so that is all it shows.
  */
 export function presentReport(job) {
   const statistics = job.statistics ?? null
+  const items = [
+    row('Items in the dataset', count(job.totalRows)),
+    row('Items processed', count(job.processedRows)),
+    row('Duplicate keys collapsed', count(job.duplicatesCollapsed)),
+    row('Items without a usable key', count(job.invalid))
+  ]
+
+  if (!statistics) {
+    return {
+      beforeStatistics: true,
+      items,
+      statuses: null,
+      statusChanges: null,
+      issues: [
+        row('Applied to an issue', count(job.matched)),
+        row('No matching issue', count(job.unmatched))
+      ],
+      holdings: null,
+      actions: null,
+      users: [row('Users added', count(job.usersCreated))],
+      reports: null
+    }
+  }
+
   const actionsRecorded = job.actionsRecorded ?? 0
 
   return {
-    items: [
-      row('Items in the dataset', count(job.totalRows)),
-      row('Items processed', count(job.processedRows)),
-      row('Duplicate keys collapsed', count(job.duplicatesCollapsed)),
-      row('Items without a usable key', count(job.invalid))
-    ],
-    statuses: statistics ? presentStatuses(statistics.statuses) : null,
-    statusChanges: statistics
-      ? statistics.statusChanges.map((change) => ({
-          from: statusName(change.from),
-          to: statusName(change.to),
-          issues: count(change.issues)
-        }))
-      : null,
+    beforeStatistics: false,
+    items,
+    statuses: presentStatuses(statistics.statuses),
+    statusChanges: statistics.statusChanges.map((change) => ({
+      from: statusName(change.from),
+      to: statusName(change.to),
+      issues: count(change.issues)
+    })),
     issues: [
       row('Applied to an issue', count(job.matched)),
-      ...(statistics
-        ? [
-            row(
-              'Status changed',
-              count(sumOf(statistics.statusChanges, 'issues'))
-            ),
-            row(
-              'Only notes, priority or date received changed',
-              count(statistics.issuesOtherwiseChanged)
-            ),
-            row('Already up to date', count(statistics.issuesUnchanged)),
-            row(
-              'Matched an issue raised from SPOL by an earlier import',
-              count(statistics.spolIssuesMatched)
-            )
-          ]
-        : []),
+      row('Status changed', count(sumOf(statistics.statusChanges, 'issues'))),
+      row(
+        'Only notes, priority or date received changed',
+        count(statistics.issuesOtherwiseChanged)
+      ),
+      row('Already up to date', count(statistics.issuesUnchanged)),
+      row(
+        'Matched an issue raised from SPOL by an earlier import',
+        count(statistics.spolIssuesMatched)
+      ),
       row(
         'Open in SPOL but no longer found by the rules',
         count(job.noLongerFound)
@@ -122,74 +133,57 @@ export function presentReport(job) {
         count(job.locked)
       ),
       row('Issues created from SPOL', count(job.issuesCreated)),
-      ...(statistics ? [spolIssuesRow(statistics.spolIssuesAtEnd)] : []),
+      spolIssuesRow(statistics.spolIssuesAtEnd),
       row(
         'Closed in SPOL with no matching issue (ignored)',
         count(job.closedUnmatched)
       ),
       row('No matching issue and not created', count(job.unmatched))
     ],
-    holdings: statistics
-      ? [
-          row('Holdings in the import', count(statistics.holdings)),
-          row(
-            'Changed in Cleanse, so left as they were',
-            count(statistics.holdingsLocked)
-          ),
-          row('Assignee changed', count(statistics.assigneesChanged)),
-          row(
-            'SPOL says the keeper is assisted digital',
-            count(statistics.assistedDigital)
-          ),
-          row(
-            'SPOL says the keeper is not assisted digital',
-            count(statistics.notAssistedDigital)
-          ),
-          row(
-            'Assisted digital changed',
-            count(statistics.assistedDigitalChanged)
-          )
-        ]
-      : null,
+    holdings: [
+      row('Holdings in the import', count(statistics.holdings)),
+      row(
+        'Changed in Cleanse, so left as they were',
+        count(statistics.holdingsLocked)
+      ),
+      row('Assignee changed', count(statistics.assigneesChanged)),
+      row(
+        'SPOL says the keeper is assisted digital',
+        count(statistics.assistedDigital)
+      ),
+      row(
+        'SPOL says the keeper is not assisted digital',
+        count(statistics.notAssistedDigital)
+      ),
+      row('Assisted digital changed', count(statistics.assistedDigitalChanged))
+    ],
     actions: [
-      ...(statistics
-        ? [
-            row(
-              'Action types added to the list',
-              statistics.actionTypesAdded.join(', ') || 'None'
-            )
-          ]
-        : []),
+      row(
+        'Action types added to the list',
+        statistics.actionTypesAdded.join(', ') || 'None'
+      ),
       row('Actions from SPOL contact dates', count(actionsRecorded)),
-      ...(statistics
-        ? [
-            ...statistics.actions.map((action) =>
-              row(`${action.name} actions`, count(action.count))
-            ),
-            row('Recorded for the first time', count(statistics.actionsAdded)),
-            row(
-              'Already recorded by an earlier import',
-              count(Math.max(0, actionsRecorded - statistics.actionsAdded))
-            ),
-            row(
-              'Removed, as their date is no longer in SPOL',
-              count(statistics.actionsRemoved)
-            )
-          ]
-        : [])
+      ...statistics.actions.map((action) =>
+        row(`${action.name} actions`, count(action.count))
+      ),
+      row('Recorded for the first time', count(statistics.actionsAdded)),
+      row(
+        'Already recorded by an earlier import',
+        count(Math.max(0, actionsRecorded - statistics.actionsAdded))
+      ),
+      row(
+        'Removed, as their date is no longer in SPOL',
+        count(statistics.actionsRemoved)
+      )
     ],
     users: [
-      ...(statistics
-        ? [row('People named in Assigned to', count(statistics.peopleNamed))]
-        : []),
+      row('People named in Assigned to', count(statistics.peopleNamed)),
       row('Users added', count(job.usersCreated))
     ],
-    reports: statistics
-      ? statistics.reports.map((report) => ({
-          reason: describeRejectionReason(report.name),
-          entries: count(report.count)
-        }))
-      : null
+    reports: statistics.reports.map((report) => ({
+      reason: describeRejectionReason(report.name),
+      entries: count(report.count)
+    }))
   }
 }
 

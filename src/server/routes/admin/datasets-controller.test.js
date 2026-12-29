@@ -278,7 +278,8 @@ describe('#admin SPOL datasets', () => {
               issuesCreated: 1200,
               closedUnmatched: 21215,
               unmatched: 887,
-              usersCreated: 6
+              usersCreated: 6,
+              statistics: { statuses: [] }
             }
           ],
           totalCount: 1
@@ -324,7 +325,7 @@ describe('#admin SPOL datasets', () => {
     expect(result).not.toContain(key)
   })
 
-  test('Should count none created or ignored for a processing run from before they were counted', async () => {
+  test('Should say a processing run from before issues were raised from SPOL counted none created or ignored', async () => {
     stubBackend({
       'GET /v1/imports': () =>
         json({
@@ -349,7 +350,7 @@ describe('#admin SPOL datasets', () => {
       $('tbody tr td.govuk-table__cell--numeric')
         .map((_, cell) => $(cell).text().trim())
         .get()
-    ).toEqual(['10', '9', '0', '0', '1', '0'])
+    ).toEqual(['10', '9', 'Not counted', 'Not counted', '1', '0'])
   })
 
   test.each([

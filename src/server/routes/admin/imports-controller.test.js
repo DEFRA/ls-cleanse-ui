@@ -61,6 +61,28 @@ describe('SPOL imports', () => {
     ...counts
   })
 
+  /** What a processing run that did nothing in detail keeps. */
+  const emptyStatistics = {
+    statuses: [],
+    statusChanges: [],
+    issuesOtherwiseChanged: 0,
+    issuesUnchanged: 0,
+    spolIssuesMatched: 0,
+    spolIssuesAtEnd: 0,
+    holdings: 0,
+    holdingsLocked: 0,
+    assigneesChanged: 0,
+    assistedDigital: 0,
+    notAssistedDigital: 0,
+    assistedDigitalChanged: 0,
+    peopleNamed: 0,
+    actionTypesAdded: [],
+    actions: [],
+    actionsAdded: 0,
+    actionsRemoved: 0,
+    reports: []
+  }
+
   test('shows warnings without claiming the entire row was rejected and escapes details', async () => {
     stubImport(
       {
@@ -170,7 +192,8 @@ describe('SPOL imports', () => {
         closedUnmatched: 5,
         locked: 6,
         noLongerFound: 7,
-        actionsRecorded: 8
+        actionsRecorded: 8,
+        statistics: emptyStatistics
       })
     )
 
@@ -192,20 +215,36 @@ describe('SPOL imports', () => {
     expect(summary.map(([label]) => label)).not.toContain('No matching issue')
   })
 
-  test('Should count none of the newer figures for a processing run that predates them', async () => {
-    stubImport(datasetJob())
+  test('Should show only what a processing run from before issues were raised from SPOL counted, and say so', async () => {
+    stubImport(datasetJob({ usersCreated: 6 }))
 
-    const summary = Object.fromEntries(
-      summaryOf(load((await get('/admin/imports/import-id')).result))
-    )
+    const $ = load((await get('/admin/imports/import-id')).result)
+    const summary = Object.fromEntries(summaryOf($))
 
     expect(summary).toMatchObject({
-      'Issues created from SPOL': '0',
-      'Closed in SPOL with no matching issue (ignored)': '0',
-      'Not updated because they were changed in Cleanse': '0',
-      'Open in SPOL but no longer found by the rules': '0',
-      'Actions from SPOL contact dates': '0'
+      'Items in the dataset': '0',
+      'Applied to an issue': '30',
+      'No matching issue': '3',
+      'Users added': '6'
     })
+    const countedOnlySince = [
+      'No matching issue and not created',
+      'Issues created from SPOL',
+      'Closed in SPOL with no matching issue (ignored)',
+      'Not updated because they were changed in Cleanse',
+      'Open in SPOL but no longer found by the rules',
+      'Actions from SPOL contact dates',
+      'Status changed',
+      'Holdings in the import'
+    ]
+    expect(
+      Object.keys(summary).filter((label) => countedOnlySince.includes(label))
+    ).toEqual([])
+    expect($('.govuk-inset-text').text()).toContain(
+      'This import ran before Cleanse raised issues from SPOL'
+    )
+    expect($('h2').text()).not.toContain('Actions')
+    expect($('table[data-report="statuses"]')).toHaveLength(0)
   })
 
   test('Should leave the report of an earlier file upload as it was', async () => {
@@ -436,17 +475,5 @@ describe('SPOL imports', () => {
       'Not known until it finishes'
     )
     expect(summary['Action types added to the list']).toBe('None')
-  })
-
-  test('Should give only the counts for a processing run from before the statistics were kept', async () => {
-    stubImport(datasetJob())
-
-    const $ = load((await get('/admin/imports/import-id')).result)
-    const labels = summaryOf($).map(([label]) => label)
-
-    expect($('table[data-report="statuses"]')).toHaveLength(0)
-    expect(labels).toContain('Issues created from SPOL')
-    expect(labels).not.toContain('Status changed')
-    expect(labels).not.toContain('Holdings in the import')
   })
 })
