@@ -259,4 +259,194 @@ describe('SPOL imports', () => {
         .get()
     ).toEqual(Object.values(reasons))
   })
+
+  /** A table's body as the text of each row's cells. */
+  const tableOf = ($, name) =>
+    $(`table[data-report="${name}"] tbody tr`)
+      .map((_, row) => [
+        $(row)
+          .find('th, td')
+          .map((_, cell) => $(cell).text().trim())
+          .get()
+      ])
+      .get()
+
+  const statistics = {
+    statuses: [
+      {
+        spolStatus: 'New',
+        cleanseStatus: 'todo',
+        items: 4984,
+        applied: 3000,
+        statusChanged: 12,
+        locked: 2,
+        created: 1980,
+        ignored: 0,
+        notApplied: 2
+      },
+      {
+        spolStatus: 'Completed',
+        cleanseStatus: 'resolved',
+        items: 23764,
+        applied: 5000,
+        statusChanged: 4100,
+        locked: 0,
+        created: 0,
+        ignored: 18764,
+        notApplied: 0
+      },
+      {
+        spolStatus: '',
+        cleanseStatus: null,
+        items: 3,
+        applied: 3,
+        statusChanged: 0,
+        locked: 0,
+        created: 0,
+        ignored: 0,
+        notApplied: 0
+      }
+    ],
+    statusChanges: [
+      { from: 'todo', to: 'resolved', issues: 4100 },
+      { from: 'resolved', to: 'todo', issues: 12 }
+    ],
+    issuesOtherwiseChanged: 800,
+    issuesUnchanged: 3091,
+    spolIssuesMatched: 5,
+    spolIssuesAtEnd: 1985,
+    holdings: 9000,
+    holdingsLocked: 3,
+    assigneesChanged: 4200,
+    assistedDigital: 600,
+    notAssistedDigital: 8000,
+    assistedDigitalChanged: 650,
+    peopleNamed: 37,
+    actionTypesAdded: ['Letter sent', 'Phone call'],
+    actions: [
+      { name: 'Phone call', count: 2900 },
+      { name: 'Letter sent', count: 620 }
+    ],
+    actionsAdded: 3500,
+    actionsRemoved: 4,
+    reports: [
+      { name: 'assignee_conflict', count: 1234 },
+      { name: 'holding_locked', count: 2 }
+    ]
+  }
+
+  test("Should give the full statistics of a dataset's processing", async () => {
+    stubImport(
+      datasetJob({
+        totalRows: 31887,
+        processedRows: 31887,
+        matched: 8003,
+        issuesCreated: 1980,
+        closedUnmatched: 18764,
+        locked: 2,
+        actionsRecorded: 3520,
+        usersCreated: 6,
+        statistics
+      })
+    )
+
+    const $ = load((await get('/admin/imports/import-id')).result)
+    const summary = Object.fromEntries(summaryOf($))
+
+    expect(tableOf($, 'statuses')).toEqual([
+      ['New', 'To do', '4,984', '3,000', '12', '2', '1,980', '0', '2'],
+      [
+        'Completed',
+        'Resolved',
+        '23,764',
+        '5,000',
+        '4,100',
+        '0',
+        '0',
+        '18,764',
+        '0'
+      ],
+      ['Blank', 'Not mapped', '3', '3', '0', '0', '0', '0', '0'],
+      ['Total', '', '28,751', '8,003', '4,112', '2', '1,980', '18,764', '2']
+    ])
+    expect(tableOf($, 'status-changes')).toEqual([
+      ['To do', 'Resolved', '4,100'],
+      ['Resolved', 'To do', '12']
+    ])
+    expect(summary).toMatchObject({
+      'Items in the dataset': '31,887',
+      'Applied to an issue': '8,003',
+      'Status changed': '4,112',
+      'Only notes, priority or date received changed': '800',
+      'Already up to date': '3,091',
+      'Matched an issue raised from SPOL by an earlier import': '5',
+      'Issues created from SPOL': '1,980',
+      'Closed in SPOL with no matching issue (ignored)': '18,764',
+      'Holdings in the import': '9,000',
+      'Changed in Cleanse, so left as they were': '3',
+      'Assignee changed': '4,200',
+      'SPOL says the keeper is assisted digital': '600',
+      'SPOL says the keeper is not assisted digital': '8,000',
+      'Assisted digital changed': '650',
+      'Action types added to the list': 'Letter sent, Phone call',
+      'Actions from SPOL contact dates': '3,520',
+      'Phone call actions': '2,900',
+      'Letter sent actions': '620',
+      'Recorded for the first time': '3,500',
+      'Already recorded by an earlier import': '20',
+      'Removed, as their date is no longer in SPOL': '4',
+      'People named in Assigned to': '37',
+      'Users added': '6'
+    })
+    expect(summary['Issues from SPOL in the group when it finished']).toMatch(
+      /^1,985\s+View the issues from SPOL$/
+    )
+    expect(
+      $('.govuk-summary-list a:contains("View the issues from SPOL")').attr(
+        'href'
+      )
+    ).toBe('/issues?filtered=true&spolOnly=true')
+    expect(tableOf($, 'reasons')).toEqual([
+      ['Items name different assignees', '1,234'],
+      ['Changed in Cleanse, not updated', '2']
+    ])
+  })
+
+  test('Should say while it runs that nothing has changed status and the issues from SPOL are still to count', async () => {
+    stubImport(
+      datasetJob({
+        status: 'processing',
+        statistics: {
+          ...statistics,
+          statusChanges: [],
+          spolIssuesAtEnd: null,
+          actionTypesAdded: [],
+          reports: []
+        }
+      })
+    )
+
+    const $ = load((await get('/admin/imports/import-id')).result)
+    const summary = Object.fromEntries(summaryOf($))
+
+    expect($('main').text()).toContain("The import changed no issue's status.")
+    expect($('table[data-report="status-changes"]')).toHaveLength(0)
+    expect($('table[data-report="reasons"]')).toHaveLength(0)
+    expect(summary['Issues from SPOL in the group when it finished']).toBe(
+      'Not known until it finishes'
+    )
+    expect(summary['Action types added to the list']).toBe('None')
+  })
+
+  test('Should give only the counts for a processing run from before the statistics were kept', async () => {
+    stubImport(datasetJob())
+
+    const $ = load((await get('/admin/imports/import-id')).result)
+    const labels = summaryOf($).map(([label]) => label)
+
+    expect($('table[data-report="statuses"]')).toHaveLength(0)
+    expect(labels).toContain('Issues created from SPOL')
+    expect(labels).not.toContain('Status changed')
+    expect(labels).not.toContain('Holdings in the import')
+  })
 })

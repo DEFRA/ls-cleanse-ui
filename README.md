@@ -11,12 +11,16 @@ is where caseworkers work through those issues:
 - Sign in with Microsoft Entra ID.
 - Browse the issues list, with filters and paging, or group it by CPH to see each holding's status
   and assignee. It can show only the holdings whose keeper is assisted digital, or leave them out,
-  and marks the issues raised from SPOL.
+  and marks the issues raised from SPOL. Pressing Ctrl + Alt + Shift + S on either list reveals a
+  SPOL only filter, hidden otherwise, that shows just those issues.
 - Work a holding on one page: see all its issues with their CTS and SAM evidence, move the selected
   issues to a new status in one step (with a reason for Resolved or Can't resolve, or a period for
   suppression), assign the holding, say whether its keeper is assisted digital, record what was
   done, and add notes. Its history shows who did what, newest first, including the calls and
   letters recorded in SPOL. Once a holding is changed here, SPOL imports no longer update it.
+- Admins load and process SPOL datasets. Each processing run's report shows what became of the
+  items by their status in SPOL, the status changes made, the issues created from SPOL and how many
+  the group has, what happened to holdings, actions and users, and every warning by reason.
 - Admins keep the lists the holding page offers: action types, and the categories that group them,
   Resolved reasons and Can't resolve reasons.
 - Admins set how many days old an issue must be before the issues list shows it, 14 by default, so

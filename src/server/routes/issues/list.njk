@@ -108,6 +108,25 @@
           items: assistedDigitalItems
         }) }}
 
+        {# Hidden until Ctrl + Alt + Shift + S is pressed, unless it is in use; see spol-only-filter.js. #}
+        <div data-module="app-spol-only"{% if not filters.spolOnly %} hidden{% endif %}>
+          {{ govukCheckboxes({
+            idPrefix: "spolOnly",
+            name: "spolOnly",
+            classes: "govuk-checkboxes--small",
+            fieldset: {
+              legend: {
+                text: "Source",
+                classes: "govuk-fieldset__legend--s"
+              }
+            },
+            hint: {
+              text: "Issues raised from SPOL, which the overnight rules do not update or close"
+            },
+            items: spolOnlyItems
+          }) }}
+        </div>
+
         {{ govukSelect({
           id: "assignee",
           name: "assignee",
@@ -148,6 +167,10 @@
           Showing active issues that still need work.
           <a class="govuk-link govuk-link--no-visited-state" href="{{ basePath }}?filtered=true">View all issues</a>
         </p>
+      {% endif %}
+
+      {% if filters.spolOnly %}
+        <p class="govuk-body app-filter-summary">Showing only issues raised from SPOL.</p>
       {% endif %}
 
       {% if totalCount == 0 %}

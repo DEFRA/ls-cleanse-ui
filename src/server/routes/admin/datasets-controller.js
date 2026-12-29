@@ -24,6 +24,7 @@ const decorateRun = (job) => ({
     rows: count(job.totalRows),
     matched: count(job.matched),
     issuesCreated: count(job.issuesCreated),
+    ignored: count(job.closedUnmatched),
     unmatched: count(job.unmatched),
     usersCreated: count(job.usersCreated)
   }

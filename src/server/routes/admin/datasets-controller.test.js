@@ -276,6 +276,7 @@ describe('#admin SPOL datasets', () => {
               totalRows: 31887,
               matched: 31000,
               issuesCreated: 1200,
+              closedUnmatched: 21215,
               unmatched: 887,
               usersCreated: 6
             }
@@ -310,6 +311,7 @@ describe('#admin SPOL datasets', () => {
       'Rows',
       'Applied',
       'Issues created',
+      'Ignored',
       'No matching issue',
       'Users added'
     ])
@@ -318,11 +320,11 @@ describe('#admin SPOL datasets', () => {
         .find('td.govuk-table__cell--numeric')
         .map((_, cell) => $(cell).text().trim())
         .get()
-    ).toEqual(['31,887', '31,000', '1,200', '887', '6'])
+    ).toEqual(['31,887', '31,000', '1,200', '21,215', '887', '6'])
     expect(result).not.toContain(key)
   })
 
-  test('Should count no issues created for a processing run from before they were counted', async () => {
+  test('Should count none created or ignored for a processing run from before they were counted', async () => {
     stubBackend({
       'GET /v1/imports': () =>
         json({
@@ -347,7 +349,7 @@ describe('#admin SPOL datasets', () => {
       $('tbody tr td.govuk-table__cell--numeric')
         .map((_, cell) => $(cell).text().trim())
         .get()
-    ).toEqual(['10', '9', '0', '1', '0'])
+    ).toEqual(['10', '9', '0', '0', '1', '0'])
   })
 
   test.each([

@@ -47,6 +47,7 @@ export function readFilters(query = {}) {
     ruleId: query.ruleId ?? 'all',
     assignee: query.assignee ?? 'all',
     assistedDigital: readAssistedDigital(query.assistedDigital),
+    spolOnly: query.spolOnly === 'true',
     searchTerm: (query.searchTerm ?? '').trim(),
     page: Math.max(1, Number.parseInt(query.page, 10) || 1),
     groupSort: query.sort === 'count' ? 'count' : 'updated',
@@ -77,6 +78,9 @@ export function buildQuery(filters, page) {
   if (filters.assistedDigital && filters.assistedDigital !== 'all') {
     params.append('assistedDigital', filters.assistedDigital)
   }
+  if (filters.spolOnly) {
+    params.append('spolOnly', 'true')
+  }
 
   if (page > 1) {
     params.append('page', String(page))
@@ -105,6 +109,7 @@ export function buildSearchQuery(filters, groupId) {
     unassigned: filters.assignee === 'unassigned' ? true : undefined,
     assistedDigital:
       filters.assistedDigital === 'all' ? undefined : filters.assistedDigital,
+    spolExclusive: filters.spolOnly ? true : undefined,
     sortBy: 'UpdatedAtUtc',
     sortDirection: 'Descending',
     // Not a filter: recent issues often clear themselves, so these views never show them.
@@ -355,6 +360,9 @@ function issuesController(viewName) {
           ...choice,
           checked: filters.assistedDigital === choice.value
         })),
+        spolOnlyItems: [
+          { value: 'true', text: 'SPOL only', checked: filters.spolOnly }
+        ],
         ruleItems: [
           {
             value: 'all',
