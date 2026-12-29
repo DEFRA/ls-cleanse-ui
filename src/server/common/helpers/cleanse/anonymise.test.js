@@ -469,6 +469,35 @@ describe('#anonymiseClient', () => {
     })
     expect(result.items[0].context.cph).toBe(fakeCph)
   })
+
+  test('Should save assisted digital for the real holding behind a fake CPH', async () => {
+    const anonymiser = createAnonymiser(key)
+    const setHoldingAssistedDigital = vi.fn(async () => ({
+      ...realHolding,
+      assistedDigital: true
+    }))
+    const client = anonymiseClient(
+      { forRequest: () => ({ setHoldingAssistedDigital }) },
+      anonymiser
+    )
+    const shown = anonymiser.responses.getHolding(realHolding).cph
+
+    const saved = await client.forRequest('trace').setHoldingAssistedDigital({
+      groupId: 'cts-sam',
+      cph: shown,
+      assistedDigital: true,
+      expectedVersion: 2
+    })
+
+    expect(setHoldingAssistedDigital).toHaveBeenCalledWith({
+      groupId: 'cts-sam',
+      cph: '12/345/6789',
+      assistedDigital: true,
+      expectedVersion: 2
+    })
+    expectNoRealValues(JSON.stringify(saved))
+    expect(saved.assistedDigital).toBe(true)
+  })
 })
 
 describe('#demo anonymisation end to end', () => {

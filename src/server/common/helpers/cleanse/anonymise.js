@@ -77,6 +77,7 @@ const passThroughMethods = new Set([
 
 /** Calls whose body names a holding, by a CPH that may be a fake read off the screen. */
 const holdingWrites = new Set([
+  'setHoldingAssistedDigital',
   'addHoldingNote',
   'recordHoldingActions',
   'updateHoldingIssues'
@@ -379,6 +380,7 @@ export function createAnonymiser(key, { maxRemembered = 50000 } = {}) {
     getIssue: issue,
     getHolding: holding,
     assignHolding: holding,
+    setHoldingAssistedDigital: holding,
     addHoldingNote: holdingNote,
     recordHoldingActions: (value) => rewrite(value, { note: holdingNote }),
     updateHoldingIssues: (value) =>

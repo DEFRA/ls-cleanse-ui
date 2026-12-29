@@ -68,7 +68,12 @@
           { key: { text: "Items processed" }, value: { text: job.processedRows } },
           { key: { text: "Users added" }, value: { text: job.usersCreated } },
           { key: { text: "Applied to an issue" }, value: { text: job.matched } },
-          { key: { text: "No matching issue" }, value: { text: job.unmatched } },
+          { key: { text: "Open in SPOL but no longer found by the rules" }, value: { text: job.noLongerFound or 0 } },
+          { key: { text: "Issues created from SPOL" }, value: { text: job.issuesCreated or 0 } },
+          { key: { text: "Closed in SPOL with no matching issue (ignored)" }, value: { text: job.closedUnmatched or 0 } },
+          { key: { text: "No matching issue and not created" }, value: { text: job.unmatched } },
+          { key: { text: "Not updated because they were changed in Cleanse" }, value: { text: job.locked or 0 } },
+          { key: { text: "Actions from SPOL contact dates" }, value: { text: job.actionsRecorded or 0 } },
           { key: { text: "Duplicate keys collapsed" }, value: { text: job.duplicatesCollapsed } },
           { key: { text: "Items without a usable key" }, value: { text: job.invalid } }
         ]
@@ -125,7 +130,7 @@
           {% for rejection in rejections %}
             <tr class="govuk-table__row">
               <td class="govuk-table__cell govuk-table__cell--numeric">{{ rejection.rowNumber }}</td>
-              <td class="govuk-table__cell">{{ rejection.reason }}</td>
+              <td class="govuk-table__cell">{{ rejection.reasonText }}</td>
               <td class="govuk-table__cell">{{ rejection.detail }}</td>
             </tr>
           {% endfor %}

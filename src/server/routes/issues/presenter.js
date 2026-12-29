@@ -72,6 +72,7 @@ export function presentCphGroup(group) {
       ? describeHoldingStatus(group.holdingStatus)
       : null,
     assignedTo: group.assignedTo,
+    assistedDigital: group.assistedDigital,
     suppressedUntilUtc: group.suppressedUntilUtc,
     issues
   }
@@ -104,7 +105,9 @@ const labels = {
   samFeatureName: 'Holding name',
   samSpeciesCodes: 'Species recorded',
   samHoldsSomeCtsEmails: 'Holds any of the CTS emails',
-  samHoldsSomeCtsNumbers: 'Holds any of the CTS numbers'
+  samHoldsSomeCtsNumbers: 'Holds any of the CTS numbers',
+  fsaNumber: 'FSA number',
+  spolItemId: 'SPOL item'
 }
 
 /** Turns a camelCase key into something readable when it has no label of its own. */

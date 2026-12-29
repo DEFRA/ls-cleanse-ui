@@ -103,6 +103,7 @@ describe('#createCleanseClient holdings and lists', () => {
 
   test.each([
     ['assignHolding', 'PUT', '/v1/holdings/assignee'],
+    ['setHoldingAssistedDigital', 'PUT', '/v1/holdings/assisted-digital'],
     ['addHoldingNote', 'POST', '/v1/holdings/notes'],
     ['recordHoldingActions', 'POST', '/v1/holdings/actions'],
     ['updateHoldingIssues', 'POST', '/v1/holdings/workflow-status']

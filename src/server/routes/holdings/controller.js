@@ -30,6 +30,12 @@ const contactNames = {
   LetterSent: 'Letter or email sent'
 }
 
+/** What the assisted digital form offers, and the flag each choice records. Null is not recorded. */
+const assistedDigitalChoices = [
+  { value: 'yes', text: 'Yes', flag: true },
+  { value: 'no', text: 'No', flag: false }
+]
+
 const toArray = (value) => {
   if (value === undefined || value === null || value === '') {
     return []
@@ -195,6 +201,10 @@ async function render(
         ...holding,
         name,
         status: describeHoldingStatus(holding.status),
+        assistedDigitalName:
+          assistedDigitalChoices.find(
+            (choice) => choice.flag === holding.assistedDigital
+          )?.text ?? 'Not recorded',
         openCount,
         closedCount: issues.length - openCount
       },
@@ -240,6 +250,16 @@ async function render(
         },
         ...userOptions(data.users, holding.assignedUserId)
       ],
+      assistedDigitalItems: assistedDigitalChoices.map(
+        ({ value, text, flag }) => ({
+          value,
+          text,
+          checked:
+            values.form === 'assisted-digital'
+              ? values.assistedDigital === value
+              : holding.assistedDigital === flag
+        })
+      ),
       actionTypeItems: data.actionTypes.map((type) => ({
         value: type.id,
         text: type.name,
@@ -465,6 +485,70 @@ async function assign(request, h) {
   )
 }
 
+async function setAssistedDigital(request, h) {
+  const { groupId, cph } = holdingOf(request)
+  const choice = trimmed(request.payload?.assistedDigital)
+  const flag = assistedDigitalChoices.find((c) => c.value === choice)?.flag
+  const version = Number(request.payload?.expectedVersion)
+  const values = { form: 'assisted-digital', assistedDigital: choice }
+
+  if (flag === undefined || !Number.isSafeInteger(version)) {
+    return render(request, h, {
+      errors: [
+        {
+          text: 'Select yes if the holding is assisted digital',
+          href: '#assistedDigital',
+          field: 'assistedDigital'
+        }
+      ],
+      values,
+      statusCode: 400
+    })
+  }
+
+  try {
+    await request.cleanse.setHoldingAssistedDigital({
+      groupId,
+      cph,
+      assistedDigital: flag,
+      expectedVersion: version
+    })
+  } catch (error) {
+    if (isConflict(error)) {
+      return render(request, h, {
+        errors: [
+          {
+            text: 'Someone has changed this holding since you opened this page. Check whether it is assisted digital and try again.',
+            href: '#assistedDigital'
+          }
+        ],
+        statusCode: 409
+      })
+    }
+    if (isRefused(error)) {
+      return render(request, h, {
+        errors: [
+          {
+            text: error.detail ?? 'Assisted digital could not be saved.',
+            href: '#assistedDigital'
+          }
+        ],
+        values,
+        statusCode: 400
+      })
+    }
+    throw error
+  }
+
+  return flashAndReturn(
+    request,
+    h,
+    flag
+      ? 'Holding marked as assisted digital'
+      : 'Holding marked as not assisted digital'
+  )
+}
+
 async function recordActions(request, h) {
   const { groupId, cph } = holdingOf(request)
   const actionTypes = toArray(request.payload?.actionTypes).map(String)
@@ -529,12 +613,13 @@ async function addNote(request, h) {
 const forms = {
   issues: updateIssues,
   assignee: assign,
+  'assisted-digital': setAssistedDigital,
   actions: recordActions,
   note: addNote
 }
 
 /**
- * The holding page carries four forms, told apart by a hidden field. Each POST redirects back on
+ * The holding page carries five forms, told apart by a hidden field. Each POST redirects back on
  * success, so a refresh never repeats it, and redisplays the page with the error otherwise.
  */
 export const holdingController = {

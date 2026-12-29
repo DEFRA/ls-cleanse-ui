@@ -13,6 +13,18 @@ import {
 
 const pageSize = 20
 
+/** The assisted digital filter. All is the default, and the backend is told nothing for it. */
+const assistedDigitalChoices = [
+  { value: 'all', text: 'All' },
+  { value: 'only', text: 'Only assisted digital' },
+  { value: 'exclude', text: 'Exclude assisted digital' }
+]
+
+const readAssistedDigital = (value) =>
+  assistedDigitalChoices.some((choice) => choice.value === value)
+    ? value
+    : 'all'
+
 const toArray = (value) => {
   if (value === undefined || value === null || value === '') {
     return []
@@ -34,6 +46,7 @@ export function readFilters(query = {}) {
       : [...openWorkflowStatuses],
     ruleId: query.ruleId ?? 'all',
     assignee: query.assignee ?? 'all',
+    assistedDigital: readAssistedDigital(query.assistedDigital),
     searchTerm: (query.searchTerm ?? '').trim(),
     page: Math.max(1, Number.parseInt(query.page, 10) || 1),
     groupSort: query.sort === 'count' ? 'count' : 'updated',
@@ -61,6 +74,9 @@ export function buildQuery(filters, page) {
   if (filters.assignee && filters.assignee !== 'all') {
     params.append('assignee', filters.assignee)
   }
+  if (filters.assistedDigital && filters.assistedDigital !== 'all') {
+    params.append('assistedDigital', filters.assistedDigital)
+  }
 
   if (page > 1) {
     params.append('page', String(page))
@@ -72,6 +88,30 @@ export function buildQuery(filters, page) {
   }
 
   return `?${params.toString()}`
+}
+
+/** The filters as the backend's search. Anything left undefined is not sent. */
+export function buildSearchQuery(filters, groupId) {
+  return {
+    groupId,
+    status: filters.status.length === 1 ? filters.status[0] : undefined,
+    workflowStatus: filters.workflowStatus,
+    ruleId: filters.ruleId === 'all' ? undefined : filters.ruleId,
+    searchTerm: filters.searchTerm || undefined,
+    assignedUserId:
+      filters.assignee !== 'all' && filters.assignee !== 'unassigned'
+        ? filters.assignee
+        : undefined,
+    unassigned: filters.assignee === 'unassigned' ? true : undefined,
+    assistedDigital:
+      filters.assistedDigital === 'all' ? undefined : filters.assistedDigital,
+    sortBy: 'UpdatedAtUtc',
+    sortDirection: 'Descending',
+    // Not a filter: recent issues often clear themselves, so these views never show them.
+    applyMinimumAge: true,
+    pageNumber: filters.page,
+    pageSize
+  }
 }
 
 const groupSortColumns = [
@@ -261,24 +301,7 @@ function issuesController(viewName) {
       const [results, rules] = await Promise.all([
         view.search(
           request.cleanse,
-          {
-            groupId,
-            status: filters.status.length === 1 ? filters.status[0] : undefined,
-            workflowStatus: filters.workflowStatus,
-            ruleId: filters.ruleId === 'all' ? undefined : filters.ruleId,
-            searchTerm: filters.searchTerm || undefined,
-            assignedUserId:
-              filters.assignee !== 'all' && filters.assignee !== 'unassigned'
-                ? filters.assignee
-                : undefined,
-            unassigned: filters.assignee === 'unassigned' ? true : undefined,
-            sortBy: 'UpdatedAtUtc',
-            sortDirection: 'Descending',
-            // Not a filter: recent issues often clear themselves, so these views never show them.
-            applyMinimumAge: true,
-            pageNumber: filters.page,
-            pageSize
-          },
+          buildSearchQuery(filters, groupId),
           filters
         ),
         request.cleanse.getRules()
@@ -327,6 +350,10 @@ function issuesController(viewName) {
           value: status.id,
           text: status.name,
           checked: filters.status.includes(status.id)
+        })),
+        assistedDigitalItems: assistedDigitalChoices.map((choice) => ({
+          ...choice,
+          checked: filters.assistedDigital === choice.value
         })),
         ruleItems: [
           {

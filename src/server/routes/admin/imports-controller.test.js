@@ -39,6 +39,28 @@ describe('SPOL imports', () => {
 
   const get = (url) => server.inject({ url, auth: signedInAsAdmin })
 
+  /** The summary list as label and value pairs, in order. */
+  const summaryOf = ($) =>
+    $('.govuk-summary-list__row')
+      .map((_, row) => [
+        [
+          $(row).find('.govuk-summary-list__key').text().trim(),
+          $(row).find('.govuk-summary-list__value').text().trim()
+        ]
+      ])
+      .get()
+
+  const datasetJob = (counts = {}) => ({
+    id: 'import-id',
+    fileName: 'SPOL 27 Nov 2026 14:05',
+    status: 'completed',
+    source: 'dataset',
+    datasetId,
+    matched: 30,
+    unmatched: 3,
+    ...counts
+  })
+
   test('shows warnings without claiming the entire row was rejected and escapes details', async () => {
     stubImport(
       {
@@ -139,5 +161,102 @@ describe('SPOL imports', () => {
     })
 
     expect(response.statusCode).toBe(404)
+  })
+
+  test("Should count what a dataset's processing created, ignored, left alone and recorded", async () => {
+    stubImport(
+      datasetJob({
+        issuesCreated: 4,
+        closedUnmatched: 5,
+        locked: 6,
+        noLongerFound: 7,
+        actionsRecorded: 8
+      })
+    )
+
+    const summary = summaryOf(
+      load((await get('/admin/imports/import-id')).result)
+    )
+
+    expect(summary).toEqual(
+      expect.arrayContaining([
+        ['Applied to an issue', '30'],
+        ['Open in SPOL but no longer found by the rules', '7'],
+        ['Issues created from SPOL', '4'],
+        ['Closed in SPOL with no matching issue (ignored)', '5'],
+        ['No matching issue and not created', '3'],
+        ['Not updated because they were changed in Cleanse', '6'],
+        ['Actions from SPOL contact dates', '8']
+      ])
+    )
+    expect(summary.map(([label]) => label)).not.toContain('No matching issue')
+  })
+
+  test('Should count none of the newer figures for a processing run that predates them', async () => {
+    stubImport(datasetJob())
+
+    const summary = Object.fromEntries(
+      summaryOf(load((await get('/admin/imports/import-id')).result))
+    )
+
+    expect(summary).toMatchObject({
+      'Issues created from SPOL': '0',
+      'Closed in SPOL with no matching issue (ignored)': '0',
+      'Not updated because they were changed in Cleanse': '0',
+      'Open in SPOL but no longer found by the rules': '0',
+      'Actions from SPOL contact dates': '0'
+    })
+  })
+
+  test('Should leave the report of an earlier file upload as it was', async () => {
+    stubImport({
+      id: 'import-id',
+      fileName: 'spol.csv',
+      status: 'completed',
+      source: 'file',
+      matched: 1,
+      unmatched: 2
+    })
+
+    const labels = summaryOf(
+      load((await get('/admin/imports/import-id')).result)
+    ).map(([label]) => label)
+
+    expect(labels).toContain('No matching issue')
+    expect(labels).not.toContain('Issues created from SPOL')
+    expect(labels).not.toContain('No matching issue and not created')
+  })
+
+  test('Should name each reason an item was set aside, and show any other as the backend gave it', async () => {
+    const reasons = {
+      issue_not_found: 'No matching issue',
+      invalid_row: 'Not usable',
+      suspect_date: 'Suspect date',
+      assignee_unmatched: 'Assignee not found',
+      assignee_ambiguous: 'Assignee name matches several people',
+      assignee_conflict: 'Items name different assignees',
+      assignee_several: 'Item names several people',
+      assignee_not_assignable: "Assignee can't be assigned holdings",
+      unknown_status: 'Status not recognised',
+      holding_locked: 'Changed in Cleanse, not updated',
+      assisted_digital_conflict: 'Items disagree on assisted digital',
+      AssigneeAmbiguous: 'AssigneeAmbiguous'
+    }
+    stubImport(
+      datasetJob(),
+      Object.keys(reasons).map((reason, index) => ({
+        rowNumber: index + 1,
+        reason,
+        detail: 'Detail'
+      }))
+    )
+
+    const $ = load((await get('/admin/imports/import-id')).result)
+
+    expect(
+      $('tbody tr')
+        .map((_, row) => $(row).find('td').eq(1).text().trim())
+        .get()
+    ).toEqual(Object.values(reasons))
   })
 })

@@ -275,6 +275,7 @@ describe('#admin SPOL datasets', () => {
               createdAtUtc: '2026-11-27T11:00:00Z',
               totalRows: 31887,
               matched: 31000,
+              issuesCreated: 1200,
               unmatched: 887,
               usersCreated: 6
             }
@@ -300,12 +301,53 @@ describe('#admin SPOL datasets', () => {
     const run = $('tbody tr')
     expect(run.find(`a[href="/admin/imports/${jobId}"]`)).toHaveLength(1)
     expect(
+      $('thead th')
+        .map((_, header) => $(header).text().trim())
+        .get()
+    ).toEqual([
+      'Started',
+      'Status',
+      'Rows',
+      'Applied',
+      'Issues created',
+      'No matching issue',
+      'Users added'
+    ])
+    expect(
       run
         .find('td.govuk-table__cell--numeric')
         .map((_, cell) => $(cell).text().trim())
         .get()
-    ).toEqual(['31,887', '31,000', '887', '6'])
+    ).toEqual(['31,887', '31,000', '1,200', '887', '6'])
     expect(result).not.toContain(key)
+  })
+
+  test('Should count no issues created for a processing run from before they were counted', async () => {
+    stubBackend({
+      'GET /v1/imports': () =>
+        json({
+          items: [
+            {
+              id: jobId,
+              status: 'completed',
+              createdAtUtc: '2026-11-27T11:00:00Z',
+              totalRows: 10,
+              matched: 9,
+              unmatched: 1,
+              usersCreated: 0
+            }
+          ],
+          totalCount: 1
+        })
+    })
+
+    const $ = load((await get(`/admin/datasets/${id}`)).result)
+
+    expect(
+      $('tbody tr td.govuk-table__cell--numeric')
+        .map((_, cell) => $(cell).text().trim())
+        .get()
+    ).toEqual(['10', '9', '0', '1', '0'])
   })
 
   test.each([

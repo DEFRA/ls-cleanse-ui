@@ -1,5 +1,8 @@
 import { config } from '#/config/config.js'
-import { describeImportStatus } from '#/server/common/constants/workflow.js'
+import {
+  describeImportStatus,
+  describeRejectionReason
+} from '#/server/common/constants/workflow.js'
 
 const decorate = (job) => ({
   ...job,
@@ -37,7 +40,10 @@ export const importDetailController = {
     return h.view('admin/import-detail', {
       pageTitle: job.fileName,
       job: decorate(job),
-      rejections: rejections.items,
+      rejections: rejections.items.map((rejection) => ({
+        ...rejection,
+        reasonText: describeRejectionReason(rejection.reason)
+      })),
       rejectionTotal: rejections.totalCount,
       notification: request.yar.flash('notification')[0] ?? null
     })

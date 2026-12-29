@@ -4,9 +4,16 @@
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/pagination/macro.njk" import govukPagination %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
 {% from "govuk/components/tag/macro.njk" import govukTag %}
 {% from "sub-navigation/macro.njk" import appSubNavigation %}
+
+{% macro smallTag(text, colour) %}
+  <div class="govuk-!-margin-top-1">
+    {{ govukTag({ text: text, classes: "govuk-!-font-size-16" + (" govuk-tag--" + colour if colour else "") }) }}
+  </div>
+{% endmacro %}
 
 {% macro workflowCell(issue) %}
   {{ govukTag({
@@ -86,6 +93,19 @@
             text: "Set by the overnight rules, not by you"
           },
           items: statusItems
+        }) }}
+
+        {{ govukRadios({
+          idPrefix: "assistedDigital",
+          name: "assistedDigital",
+          classes: "govuk-radios--small",
+          fieldset: {
+            legend: {
+              text: "Assisted digital",
+              classes: "govuk-fieldset__legend--s"
+            }
+          },
+          items: assistedDigitalItems
         }) }}
 
         {{ govukSelect({
@@ -178,6 +198,9 @@
                   {% if group.holdingName %}
                     <span class="app-secondary-text">{{ group.holdingName }}</span>
                   {% endif %}
+                  {% if group.assistedDigital === true %}
+                    {{ smallTag("Assisted digital", "grey") }}
+                  {% endif %}
                 </th>
                 <td class="govuk-table__cell">
                   {% if group.holdingStatus %}
@@ -215,6 +238,9 @@
                               {{ issue.errorDescription }}
                             {% endif %}
                             <span class="app-secondary-text">Rule {{ issue.ruleNumber }} &middot; {{ issue.errorCode }}</span>
+                            {% if issue.spolExclusive %}
+                              {{ smallTag("From SPOL") }}
+                            {% endif %}
                           </td>
                           <td class="govuk-table__cell">{{ workflowCell(issue) }}</td>
                           <td class="govuk-table__cell">{{ issue.updatedAtUtc | govukDate }}</td>
@@ -265,10 +291,16 @@
                   {% if issue.holdingName %}
                     <span class="app-secondary-text">{{ issue.holdingName }}</span>
                   {% endif %}
+                  {% if issue.assistedDigital === true %}
+                    {{ smallTag("Assisted digital", "grey") }}
+                  {% endif %}
                 </td>
                 <td class="govuk-table__cell">
                   {{ issue.errorDescription }}
                   <span class="app-secondary-text">Rule {{ issue.ruleNumber }} &middot; {{ issue.errorCode }}</span>
+                  {% if issue.spolExclusive %}
+                    {{ smallTag("From SPOL") }}
+                  {% endif %}
                 </td>
                 <td class="govuk-table__cell">{{ workflowCell(issue) }}</td>
                 <td class="govuk-table__cell">{{ issue.updatedAtUtc | govukDate }}</td>

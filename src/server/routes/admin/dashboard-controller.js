@@ -139,6 +139,17 @@ async function loadFigures(request, groupId, filters) {
 /** A failure the admin can act on, such as a custom period that ends before it starts. */
 const isFilterProblem = (error) => error.status === 400
 
+/**
+ * When the actions are counted from, if that is before the history starts, as actions recorded in
+ * SPOL can be. Null otherwise.
+ */
+export function actionsCountedFrom(status) {
+  const actions = Date.parse(status?.activityFromUtc)
+  return actions < Date.parse(status?.historyFromUtc)
+    ? status.activityFromUtc
+    : null
+}
+
 async function describeGroup(request, groupId) {
   try {
     const groups = await request.cleanse.getGroups()
@@ -201,6 +212,7 @@ export const dashboardController = {
       rules,
       people: figures?.work.people.filter((person) => person.named) ?? [],
       status: figures?.work.status ?? null,
+      actionsFromUtc: actionsCountedFrom(figures?.work.status),
       today: ukToday(),
       filterError:
         loaded.error && isFilterProblem(loaded.error)
