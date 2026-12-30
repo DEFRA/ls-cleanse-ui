@@ -106,6 +106,24 @@ export const datasetStatuses = [
   { id: 'ready', name: 'Ready', colour: 'green' }
 ]
 
+/**
+ * Why a SPOL import set an item aside, or warned about it, as its report says. A reason not listed
+ * here is shown as the backend gave it.
+ */
+const rejectionReasons = new Map([
+  ['issue_not_found', 'No matching issue'],
+  ['invalid_row', 'Not usable'],
+  ['suspect_date', 'Suspect date'],
+  ['assignee_unmatched', 'Assignee not found'],
+  ['assignee_ambiguous', 'Assignee name matches several people'],
+  ['assignee_conflict', 'Items name different assignees'],
+  ['assignee_several', 'Item names several people'],
+  ['assignee_not_assignable', "Assignee can't be assigned holdings"],
+  ['unknown_status', 'Status not recognised'],
+  ['holding_locked', 'Changed in Cleanse, not updated'],
+  ['assisted_digital_conflict', 'Items disagree on assisted digital']
+])
+
 const byId = (list) => new Map(list.map((item) => [item.id, item]))
 
 const issueStatusesById = byId(issueStatuses)
@@ -133,3 +151,5 @@ export const describeImportStatus = (id) =>
   importStatusesById.get(id) ?? unknown(id)
 export const describeDatasetStatus = (id) =>
   datasetStatusesById.get(id) ?? unknown(id)
+export const describeRejectionReason = (reason) =>
+  rejectionReasons.get(reason) ?? reason

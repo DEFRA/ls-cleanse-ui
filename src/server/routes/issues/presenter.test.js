@@ -51,6 +51,16 @@ describe('#presentCphGroup', () => {
     expect(group.assignedTo).toBe('Alice Smith')
     expect(presentCphGroup({ cph: '', issues: [] }).holdingHref).toBeNull()
   })
+
+  test.each([true, false, null])(
+    'Should carry assisted digital %s for the CPH',
+    (assistedDigital) => {
+      expect(
+        presentCphGroup({ cph: '01/036/8000', assistedDigital, issues: [] })
+          .assistedDigital
+      ).toBe(assistedDigital)
+    }
+  )
 })
 
 describe('#presentIssue', () => {
@@ -112,6 +122,17 @@ describe('#presentIssue', () => {
     expect(
       presentIssue({ ...issue, workflowStatus: 'ignored' }).workflowDetail.name
     ).toBe("Can't resolve")
+  })
+
+  test('Should keep whether an issue is from SPOL and its holding assisted digital', () => {
+    const presented = presentIssue({
+      ...issue,
+      spolExclusive: true,
+      assistedDigital: false
+    })
+
+    expect(presented.spolExclusive).toBe(true)
+    expect(presented.assistedDigital).toBe(false)
   })
 })
 
@@ -177,6 +198,28 @@ describe('#presentEvidence', () => {
 
     expect(other).toEqual([
       { key: { text: 'Some new signal' }, value: { text: 'yes' } }
+    ])
+  })
+
+  test('Should label the evidence on an issue from SPOL, keeping the SPOL item out of CTS and SAM', () => {
+    const { cts, sam, other } = presentEvidence({
+      context: {
+        cph: '01/036/8000',
+        ruleNumber: '2',
+        errorCode: '02',
+        errorDescription: 'CTS-CPH-missing-in-Sam',
+        spolItemId: 31887,
+        ctsEmail: 'keeper@example.test',
+        samTelNumbers: '01632 960000',
+        fsaNumber: 'FSA-0001'
+      }
+    })
+
+    expect(cts.map((row) => row.key.text)).toEqual(['Email'])
+    expect(sam.map((row) => row.key.text)).toEqual(['Tel numbers'])
+    expect(other).toEqual([
+      { key: { text: 'SPOL item' }, value: { text: 31887 } },
+      { key: { text: 'FSA number' }, value: { text: 'FSA-0001' } }
     ])
   })
 })

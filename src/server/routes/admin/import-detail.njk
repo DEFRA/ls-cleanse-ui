@@ -63,16 +63,18 @@
           { key: { text: "Dataset" }, value: { html: datasetHtml } },
           { key: { text: "Started" }, value: { text: job.createdAtUtc | govukDateTime } },
           { key: { text: "Started by" }, value: { text: job.requestedBy } },
-          { key: { text: "Finished" }, value: { text: job.finishedAtUtc | govukDateTime } } if job.finishedAtUtc,
-          { key: { text: "Items in the dataset" }, value: { text: job.totalRows } },
-          { key: { text: "Items processed" }, value: { text: job.processedRows } },
-          { key: { text: "Users added" }, value: { text: job.usersCreated } },
-          { key: { text: "Applied to an issue" }, value: { text: job.matched } },
-          { key: { text: "No matching issue" }, value: { text: job.unmatched } },
-          { key: { text: "Duplicate keys collapsed" }, value: { text: job.duplicatesCollapsed } },
-          { key: { text: "Items without a usable key" }, value: { text: job.invalid } }
+          { key: { text: "Finished" }, value: { text: job.finishedAtUtc | govukDateTime } } if job.finishedAtUtc
         ]
       }) }}
+
+      {% if report.beforeStatistics %}
+        {{ govukInsetText({
+          text: "This import ran before Cleanse raised issues from SPOL and kept an import's full statistics, so it shows only what it counted then. Its items with no matching issue include those closed in SPOL, which are now ignored, and those still open, which now become issues from SPOL. It recorded contact dates as issue history rather than as actions. Process the dataset again for the full report."
+        }) }}
+      {% endif %}
+
+      <h2 class="govuk-heading-m">Items</h2>
+      {{ govukSummaryList({ rows: report.items }) }}
     {% else %}
       {{ govukSummaryList({
         rows: [
@@ -92,6 +94,133 @@
 
   </div>
 </div>
+
+{% if report.statuses %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+
+      <h2 class="govuk-heading-m">How SPOL's statuses were mapped</h2>
+      <p class="govuk-body">What became of the items once duplicate keys were collapsed, by their status in SPOL.</p>
+
+      <div class="app-table-scroll" role="region" aria-label="SPOL statuses" tabindex="0">
+      <table class="govuk-table app-table--compact" data-report="statuses">
+        <caption class="govuk-visually-hidden">What became of the items, by their status in SPOL</caption>
+        <thead class="govuk-table__head">
+          <tr class="govuk-table__row">
+            <th scope="col" class="govuk-table__header">SPOL status</th>
+            <th scope="col" class="govuk-table__header">Cleanse status</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Items</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Applied to an issue</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Of those, status changed</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Changed in Cleanse, not applied</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Issue created from SPOL</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Ignored, no matching issue</th>
+            <th scope="col" class="govuk-table__header govuk-table__header--numeric">Not applied</th>
+          </tr>
+        </thead>
+        <tbody class="govuk-table__body">
+          {% for status in report.statuses.rows %}
+            <tr class="govuk-table__row">
+              <th scope="row" class="govuk-table__header">{{ status.spolStatus }}</th>
+              <td class="govuk-table__cell">{{ status.cleanseStatus }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ status.items }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ status.applied }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ status.statusChanged }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ status.locked }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ status.created }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ status.ignored }}</td>
+              <td class="govuk-table__cell govuk-table__cell--numeric">{{ status.notApplied }}</td>
+            </tr>
+          {% endfor %}
+          <tr class="govuk-table__row">
+            <th scope="row" class="govuk-table__header">Total</th>
+            <td class="govuk-table__cell"></td>
+            <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ report.statuses.total.items }}</td>
+            <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ report.statuses.total.applied }}</td>
+            <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ report.statuses.total.statusChanged }}</td>
+            <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ report.statuses.total.locked }}</td>
+            <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ report.statuses.total.created }}</td>
+            <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ report.statuses.total.ignored }}</td>
+            <td class="govuk-table__cell govuk-table__cell--numeric govuk-!-font-weight-bold">{{ report.statuses.total.notApplied }}</td>
+          </tr>
+        </tbody>
+      </table>
+      </div>
+
+      <h2 class="govuk-heading-m">Status changes</h2>
+      {% if report.statusChanges | length %}
+        <table class="govuk-table app-table--compact" data-report="status-changes">
+          <caption class="govuk-visually-hidden">The issues whose status the import changed</caption>
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">From</th>
+              <th scope="col" class="govuk-table__header">To</th>
+              <th scope="col" class="govuk-table__header govuk-table__header--numeric">Issues</th>
+            </tr>
+          </thead>
+          <tbody class="govuk-table__body">
+            {% for change in report.statusChanges %}
+              <tr class="govuk-table__row">
+                <td class="govuk-table__cell">{{ change.from }}</td>
+                <td class="govuk-table__cell">{{ change.to }}</td>
+                <td class="govuk-table__cell govuk-table__cell--numeric">{{ change.issues }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="govuk-body">The import changed no issue's status.</p>
+      {% endif %}
+
+    </div>
+  </div>
+{% endif %}
+
+{% if report %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+
+      <h2 class="govuk-heading-m">Issues</h2>
+      {{ govukSummaryList({ rows: report.issues }) }}
+
+      {% if report.holdings %}
+        <h2 class="govuk-heading-m">Holdings</h2>
+        {{ govukSummaryList({ rows: report.holdings }) }}
+      {% endif %}
+
+      {% if report.actions %}
+        <h2 class="govuk-heading-m">Actions</h2>
+        {{ govukSummaryList({ rows: report.actions }) }}
+      {% endif %}
+
+      <h2 class="govuk-heading-m">Users</h2>
+      {{ govukSummaryList({ rows: report.users }) }}
+
+      {% if report.reports | length %}
+        <h2 class="govuk-heading-m">Report entries by reason</h2>
+        <p class="govuk-body">Some warnings list only their first 1,000 items in the report below. These figures count them all.</p>
+        <table class="govuk-table app-table--compact" data-report="reasons">
+          <caption class="govuk-visually-hidden">Report entries by reason</caption>
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">Reason</th>
+              <th scope="col" class="govuk-table__header govuk-table__header--numeric">Entries</th>
+            </tr>
+          </thead>
+          <tbody class="govuk-table__body">
+            {% for entry in report.reports %}
+              <tr class="govuk-table__row">
+                <td class="govuk-table__cell">{{ entry.reason }}</td>
+                <td class="govuk-table__cell govuk-table__cell--numeric">{{ entry.entries }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+    </div>
+  </div>
+{% endif %}
 
 {% if rejections | length %}
   <div class="govuk-grid-row">
@@ -125,7 +254,7 @@
           {% for rejection in rejections %}
             <tr class="govuk-table__row">
               <td class="govuk-table__cell govuk-table__cell--numeric">{{ rejection.rowNumber }}</td>
-              <td class="govuk-table__cell">{{ rejection.reason }}</td>
+              <td class="govuk-table__cell">{{ rejection.reasonText }}</td>
               <td class="govuk-table__cell">{{ rejection.detail }}</td>
             </tr>
           {% endfor %}

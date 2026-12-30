@@ -393,4 +393,56 @@ describe('#dashboard page', () => {
       'being worked out for the first time'
     )
   })
+
+  test('Should say actions are counted from before the history when SPOL recorded older ones', () => {
+    const earlier = { ...status, activityFromUtc: '2026-10-15T00:00:00Z' }
+    renderPage({ work: { ...work, status: earlier }, backlog })
+    dashboard = startDashboard(document, window)
+
+    expect(
+      document.querySelector('[data-dashboard-status]').textContent
+    ).toContain(
+      'History from 3 November 2026. Actions are counted from 15 October 2026, including those recorded in SPOL.'
+    )
+  })
+
+  test.each([
+    ['the same as the history', status.historyFromUtc],
+    ['after the history', '2026-11-04T00:00:00Z'],
+    ['not recorded', null]
+  ])(
+    'Should not say when actions are counted from when the earliest is %s',
+    (_, activityFromUtc) => {
+      renderPage({
+        work: { ...work, status: { ...status, activityFromUtc } },
+        backlog
+      })
+      dashboard = startDashboard(document, window)
+
+      expect(
+        document.querySelector('[data-dashboard-status]').textContent
+      ).not.toContain('Actions are counted from')
+    }
+  )
+
+  test('Should say when actions are counted from once a check finds older ones', async () => {
+    renderPage()
+    dashboard = startDashboard(document, window)
+    Object.defineProperty(document, 'visibilityState', {
+      value: 'visible',
+      configurable: true
+    })
+    window.fetch.mockResolvedValue(
+      json({ ...status, activityFromUtc: '2026-10-15T00:00:00Z' })
+    )
+
+    await dashboard.check()
+
+    expect(window.fetch).toHaveBeenCalledTimes(1)
+    expect(
+      document.querySelector('[data-dashboard-status]').textContent
+    ).toContain(
+      'Actions are counted from 15 October 2026, including those recorded in SPOL.'
+    )
+  })
 })

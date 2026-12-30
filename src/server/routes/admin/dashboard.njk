@@ -87,6 +87,7 @@
     {% if status and status.built %}
       Figures as at {{ status.asAtUtc | govukDateTime }}. They are kept up to date every few minutes.
       {% if status.historyFromUtc %}History from {{ status.historyFromUtc | govukDate }}.{% endif %}
+      {% if actionsFromUtc %}Actions are counted from {{ actionsFromUtc | govukDate }}, including those recorded in SPOL.{% endif %}
     {% endif %}
   </p>
   <div class="govuk-visually-hidden" aria-live="polite" data-dashboard-live></div>

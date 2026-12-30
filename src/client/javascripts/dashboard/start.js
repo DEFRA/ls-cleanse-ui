@@ -66,7 +66,11 @@ function statusText(status, now) {
   const history = status.historyFromUtc
     ? ` History from ${formatDay(status.historyFromUtc.slice(0, 10))}.`
     : ''
-  return `Figures as at ${formatAsAt(status.asAtUtc, now)}. They are kept up to date every few minutes.${history}`
+  const actions =
+    Date.parse(status.activityFromUtc) < Date.parse(status.historyFromUtc)
+      ? ` Actions are counted from ${formatDay(status.activityFromUtc.slice(0, 10))}, including those recorded in SPOL.`
+      : ''
+  return `Figures as at ${formatAsAt(status.asAtUtc, now)}. They are kept up to date every few minutes.${history}${actions}`
 }
 
 export function startDashboard(doc = document, win = window) {

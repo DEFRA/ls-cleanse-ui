@@ -775,4 +775,336 @@ describe('#holding page', () => {
       )
     })
   })
+
+  describe('Assisted digital and SPOL', () => {
+    const assistedDigitalForm =
+      'form:has(input[name="form"][value="assisted-digital"])'
+
+    test.each([
+      [true, 'Yes', 'yes'],
+      [false, 'No', 'no'],
+      [null, 'Not recorded', undefined],
+      [undefined, 'Not recorded', undefined]
+    ])(
+      'Should say assisted digital %s is %s, and select it in the form',
+      async (assistedDigital, name, choice) => {
+        stubBackend({ current: { ...holding, assistedDigital } })
+
+        const $ = load((await get()).result)
+
+        expect($('main').text()).toContain(`Assisted digital: ${name}`)
+        expect($('input[name="assistedDigital"]:checked').val()).toBe(choice)
+        expect(
+          $(`${assistedDigitalForm} input[name="expectedVersion"]`).val()
+        ).toBe('2')
+      }
+    )
+
+    test.each([
+      ['yes', true, 'Holding marked as assisted digital'],
+      ['no', false, 'Holding marked as not assisted digital']
+    ])(
+      'Should save %s at the version the page showed, and say so',
+      async (choice, flag, message) => {
+        const writes = stubBackend({
+          onWrite: () => json({ ...holding, assistedDigital: flag, version: 3 })
+        })
+
+        const saved = await post({
+          form: 'assisted-digital',
+          assistedDigital: choice,
+          expectedVersion: '2'
+        })
+        const shown = await get(page, { cookie: saved.cookies })
+
+        expect(saved.statusCode).toBe(statusCodes.found)
+        expect(saved.headers.location).toBe(page)
+        expect(writes).toEqual([
+          expect.objectContaining({
+            method: 'PUT',
+            pathname: '/v1/holdings/assisted-digital',
+            body: {
+              groupId: 'cts-sam',
+              cph,
+              assistedDigital: flag,
+              expectedVersion: 2
+            }
+          })
+        ])
+        expect(
+          load(shown.result)('.govuk-notification-banner').text()
+        ).toContain(message)
+      }
+    )
+
+    test('Should send version 0 for a holding with nothing recorded yet', async () => {
+      const writes = stubBackend({
+        current: { ...holding, assistedDigital: null, version: 0 }
+      })
+
+      const $ = load((await get()).result)
+      const version = $(
+        `${assistedDigitalForm} input[name="expectedVersion"]`
+      ).val()
+      await post({
+        form: 'assisted-digital',
+        assistedDigital: 'no',
+        expectedVersion: version
+      })
+
+      expect(version).toBe('0')
+      expect(writes[0].body).toMatchObject({
+        assistedDigital: false,
+        expectedVersion: 0
+      })
+    })
+
+    test.each([
+      ['neither is chosen', { expectedVersion: '2' }],
+      [
+        'the choice is not yes or no',
+        { assistedDigital: 'maybe', expectedVersion: '2' }
+      ],
+      ['the version is missing', { assistedDigital: 'yes' }]
+    ])(
+      'Should change nothing and ask for yes or no when %s',
+      async (_case, payload) => {
+        const writes = stubBackend()
+
+        const { statusCode, result } = await post({
+          form: 'assisted-digital',
+          ...payload
+        })
+
+        expect(statusCode).toBe(statusCodes.badRequest)
+        const $ = load(result)
+        expect($('.govuk-error-summary a').attr('href')).toBe(
+          '#assistedDigital'
+        )
+        expect($('.govuk-error-summary').text()).toContain(
+          'Select yes if the holding is assisted digital'
+        )
+        expect($('#assistedDigital-error').text()).toContain(
+          'Select yes if the holding is assisted digital'
+        )
+        expect(writes).toHaveLength(0)
+      }
+    )
+
+    test('Should explain, and show the holding as it is now, when it changed since the page was shown', async () => {
+      stubBackend({
+        current: { ...holding, assistedDigital: false },
+        onWrite: () =>
+          json({ code: 'holding.concurrency_conflict' }, statusCodes.conflict)
+      })
+
+      const { statusCode, result } = await post({
+        form: 'assisted-digital',
+        assistedDigital: 'yes',
+        expectedVersion: '1'
+      })
+
+      expect(statusCode).toBe(statusCodes.conflict)
+      const $ = load(result)
+      expect($('.govuk-error-summary').text()).toContain(
+        'Someone has changed this holding since you opened this page. Check whether it is assisted digital and try again.'
+      )
+      expect($('.govuk-error-summary a').attr('href')).toBe('#assistedDigital')
+      expect($('input[name="assistedDigital"]:checked').val()).toBe('no')
+    })
+
+    test.each([
+      [
+        'why',
+        { detail: 'expectedVersion must be 0 or more.' },
+        'expectedVersion must be 0 or more.'
+      ],
+      ['that it was not saved', {}, 'Assisted digital could not be saved.']
+    ])(
+      'Should say %s when the backend refuses it, keeping the choice',
+      async (_case, problem, message) => {
+        stubBackend({
+          onWrite: () =>
+            json({ title: 'Bad request', ...problem }, statusCodes.badRequest)
+        })
+
+        const { statusCode, result } = await post({
+          form: 'assisted-digital',
+          assistedDigital: 'yes',
+          expectedVersion: '2'
+        })
+
+        expect(statusCode).toBe(statusCodes.badRequest)
+        const $ = load(result)
+        expect($('.govuk-error-summary').text()).toContain(message)
+        expect($('input[name="assistedDigital"]:checked').val()).toBe('yes')
+      }
+    )
+
+    test('Should answer page not found when no issue in the group has the CPH any more', async () => {
+      stubBackend({
+        onWrite: () =>
+          json(
+            { title: 'Not found', code: 'holding.not_found' },
+            statusCodes.notFound
+          )
+      })
+
+      const { statusCode } = await post({
+        form: 'assisted-digital',
+        assistedDigital: 'yes',
+        expectedVersion: '2'
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+    })
+
+    test.each([
+      [
+        '2026-11-20T10:15:00Z',
+        [
+          'Changed in Cleanse on 20 November 2026. SPOL imports no longer update this holding.'
+        ]
+      ],
+      [null, []]
+    ])(
+      'Should say whether SPOL imports still update the holding, locked at %s',
+      async (spolLockedAtUtc, insets) => {
+        stubBackend({ current: { ...holding, spolLockedAtUtc } })
+
+        const $ = load((await get()).result)
+
+        expect(
+          $('.govuk-inset-text')
+            .map((_, inset) => $(inset).text().trim())
+            .get()
+        ).toEqual(insets)
+      }
+    )
+
+    test('Should show an issue from SPOL with when SPOL received it, and that the rules leave it alone', async () => {
+      const fromSpol = {
+        cph,
+        ruleNumber: '4',
+        errorCode: '04',
+        errorDescription: 'Keeper email missing',
+        spolItemId: 31887,
+        fsaNumber: 'FSA-0001'
+      }
+      stubBackend({
+        current: {
+          ...holding,
+          issues: [
+            issue('4-SPOL', '4', 'todo', {
+              spolExclusive: true,
+              externalReceivedAtUtc: '2026-09-01T08:00:00Z',
+              context: fromSpol
+            }),
+            issue('5-SPOL', '5', 'todo', {
+              spolExclusive: true,
+              externalReceivedAtUtc: null,
+              context: { ...fromSpol, ruleNumber: '5' }
+            }),
+            issue('3-AAAA', '3', 'todo', { spolExclusive: false })
+          ]
+        }
+      })
+
+      const $ = load((await get()).result)
+      const card = (id) => $(`#issue-${id}`)
+      const ruleLine = (id) =>
+        card(id)
+          .find('.app-secondary-text')
+          .first()
+          .text()
+          .replace(/\s+/g, ' ')
+          .trim()
+
+      expect(ruleLine('4-SPOL')).toBe(
+        'Rule 4, error code 04, received in SPOL 1 September 2026 From SPOL'
+      )
+      expect(ruleLine('5-SPOL')).toBe(
+        'Rule 5, error code 04, received in SPOL 12 October 2026 From SPOL'
+      )
+      expect(ruleLine('3-AAAA')).toBe(
+        'Rule 3, error code 03, first raised 12 October 2026'
+      )
+      const spolOnly =
+        'Created from the SPOL dataset. The overnight rules do not update or close it.'
+      expect(card('4-SPOL').text()).toContain(spolOnly)
+      expect(card('3-AAAA').text()).not.toContain(spolOnly)
+      expect(card('4-SPOL').text()).toContain('SPOL gave no SAM details.')
+      expect(card('4-SPOL').text()).not.toContain(
+        'SAM holds no holding for this CPH.'
+      )
+      expect(
+        card('4-SPOL')
+          .find('.govuk-summary-list__row')
+          .map((_, row) => $(row).text().replace(/\s+/g, ' ').trim())
+          .get()
+      ).toEqual(['SPOL item 31887', 'FSA number FSA-0001'])
+    })
+
+    test('Should show changes to assisted digital, and actions from SPOL, in the history', async () => {
+      stubBackend({
+        current: {
+          ...holding,
+          history: [
+            {
+              kind: 'assisted-digital-changed',
+              atUtc: '2026-11-25T10:00:00Z',
+              actorDisplayName: 'Alice Smith',
+              assistedDigital: true,
+              actions: []
+            },
+            {
+              kind: 'assisted-digital-changed',
+              atUtc: '2026-11-24T10:00:00Z',
+              actorDisplayName: 'Bob Jones',
+              assistedDigital: false,
+              actions: []
+            },
+            {
+              kind: 'assisted-digital-changed',
+              atUtc: '2026-11-23T10:00:00Z',
+              actorDisplayName: 'Bob Jones',
+              assistedDigital: null,
+              actions: []
+            },
+            {
+              kind: 'actions-recorded',
+              atUtc: '2026-11-02T00:00:00Z',
+              actorDisplayName: 'Alice Smith (from SPOL)',
+              actions: ['Letter sent', 'Phone call']
+            },
+            {
+              kind: 'actions-recorded',
+              atUtc: '2026-11-01T00:00:00Z',
+              actorDisplayName: 'SPOL',
+              actions: ['Phone call']
+            }
+          ]
+        }
+      })
+
+      const $ = load((await get()).result)
+
+      expect(
+        $('#history table tbody tr')
+          .map((_, row) => [
+            [
+              $(row).find('td').eq(1).text().trim(),
+              $(row).find('td').last().text().trim()
+            ]
+          ])
+          .get()
+      ).toEqual([
+        ['Alice Smith', 'Marked as assisted digital'],
+        ['Bob Jones', 'Marked as not assisted digital'],
+        ['Bob Jones', 'Assisted digital not recorded'],
+        ['Alice Smith (from SPOL)', 'Actions: Letter sent, Phone call'],
+        ['SPOL', 'Actions: Phone call']
+      ])
+    })
+  })
 })

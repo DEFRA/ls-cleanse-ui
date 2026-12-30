@@ -221,6 +221,9 @@ export function createCleanseClient(options = {}) {
 
       assignHolding: (body) => change('PUT', '/v1/holdings/assignee', body),
 
+      setHoldingAssistedDigital: (body) =>
+        change('PUT', '/v1/holdings/assisted-digital', body),
+
       addHoldingNote: (body) => change('POST', '/v1/holdings/notes', body),
 
       recordHoldingActions: (body) =>

@@ -46,9 +46,17 @@
         </span>
       </p>
 
+      <p class="govuk-body">Assisted digital: {{ holding.assistedDigitalName }}</p>
+
       {% if holding.suppressedUntilUtc %}
         {{ govukInsetText({
           html: "The first suppression ends on <b>" + (holding.suppressedUntilUtc | govukDate) + "</b>. Each suppressed issue goes back to <b>To do</b> when its suppression ends."
+        }) }}
+      {% endif %}
+
+      {% if holding.spolLockedAtUtc %}
+        {{ govukInsetText({
+          text: "Changed in Cleanse on " + (holding.spolLockedAtUtc | govukDate) + ". SPOL imports no longer update this holding."
         }) }}
       {% endif %}
 
@@ -77,7 +85,13 @@
             </div>
 
             <p class="govuk-body-s app-secondary-text govuk-!-margin-bottom-2">
-              Rule {{ issue.ruleNumber or issue.ruleId }}{% if issue.errorCode %}, error code {{ issue.errorCode }}{% endif %}, first raised {{ issue.createdAtUtc | govukDate }}
+              Rule {{ issue.ruleNumber or issue.ruleId }}{% if issue.errorCode %}, error code {{ issue.errorCode }}{% endif %},
+              {% if issue.spolExclusive %}
+                received in SPOL {{ (issue.externalReceivedAtUtc or issue.createdAtUtc) | govukDate }}
+                {{ govukTag({ text: "From SPOL", classes: "govuk-!-font-size-16" }) }}
+              {% else %}
+                first raised {{ issue.createdAtUtc | govukDate }}
+              {% endif %}
             </p>
 
             <p class="govuk-body app-tag-row govuk-!-margin-bottom-2">
@@ -96,11 +110,17 @@
               <p class="govuk-body-s app-secondary-text">The overnight rules no longer find this problem.</p>
             {% endif %}
 
+            {% if issue.spolExclusive %}
+              <p class="govuk-body-s app-secondary-text">Created from the SPOL dataset. The overnight rules do not update or close it.</p>
+            {% endif %}
+
             <div class="govuk-grid-row">
               <div class="govuk-grid-column-one-half">
                 <h3 class="govuk-heading-s govuk-!-margin-bottom-1">CTS</h3>
                 {% if issue.evidence.cts | length %}
                   {{ govukSummaryList({ rows: issue.evidence.cts, classes: "govuk-summary-list--no-border app-summary--compact" }) }}
+                {% elif issue.spolExclusive %}
+                  <p class="govuk-body-s app-secondary-text">SPOL gave no CTS details.</p>
                 {% else %}
                   <p class="govuk-body-s app-secondary-text">Nothing held.</p>
                 {% endif %}
@@ -109,6 +129,8 @@
                 <h3 class="govuk-heading-s govuk-!-margin-bottom-1">SAM</h3>
                 {% if issue.evidence.sam | length %}
                   {{ govukSummaryList({ rows: issue.evidence.sam, classes: "govuk-summary-list--no-border app-summary--compact" }) }}
+                {% elif issue.spolExclusive %}
+                  <p class="govuk-body-s app-secondary-text">SPOL gave no SAM details.</p>
                 {% else %}
                   <p class="govuk-body-s app-secondary-text">SAM holds no holding for this CPH.</p>
                 {% endif %}
@@ -215,6 +237,28 @@
       <div class="app-panel">
         <form method="post" action="{{ holdingHref }}" novalidate>
           <input type="hidden" name="crumb" value="{{ crumb }}">
+          <input type="hidden" name="form" value="assisted-digital">
+          <input type="hidden" name="expectedVersion" value="{{ holding.version }}">
+          {{ govukRadios({
+            idPrefix: "assistedDigital",
+            name: "assistedDigital",
+            classes: "govuk-radios--small govuk-radios--inline",
+            fieldset: {
+              legend: { text: "Assisted digital", classes: "govuk-fieldset__legend--m" }
+            },
+            items: assistedDigitalItems,
+            errorMessage: { text: fieldError.assistedDigital } if fieldError.assistedDigital
+          }) }}
+          {{ govukButton({
+            html: 'Save<span class="govuk-visually-hidden"> assisted digital</span>',
+            classes: "govuk-button--secondary"
+          }) }}
+        </form>
+      </div>
+
+      <div class="app-panel">
+        <form method="post" action="{{ holdingHref }}" novalidate>
+          <input type="hidden" name="crumb" value="{{ crumb }}">
           <input type="hidden" name="form" value="actions">
           {% if actionTypeGroups | length %}
             <div class="govuk-form-group">
@@ -294,6 +338,8 @@
                       Actions: {{ event.actions | join(", ") }}
                     {% elif event.kind == "assignment-changed" %}
                       {{ ("Assigned to " + event.assignedTo) if event.assignedTo else "Unassigned" }}
+                    {% elif event.kind == "assisted-digital-changed" %}
+                      {% if event.assistedDigital === true %}Marked as assisted digital{% elif event.assistedDigital === false %}Marked as not assisted digital{% else %}Assisted digital not recorded{% endif %}
                     {% elif event.kind == "status-changed" and event.workflowStatus == "suppressed" and event.suppressedUntilUtc %}
                       {{ event.rule }} suppressed until {{ event.suppressedUntilUtc | govukDate }}
                     {% elif event.kind == "status-changed" %}

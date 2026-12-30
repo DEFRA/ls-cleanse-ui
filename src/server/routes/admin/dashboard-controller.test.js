@@ -10,6 +10,7 @@ import {
   work
 } from '#/test-helpers/dashboard-figures.js'
 import {
+  actionsCountedFrom,
   addDays,
   addMonths,
   readFilters,
@@ -138,6 +139,36 @@ describe('#dashboard filters', () => {
     expect(addMonths('2026-05-31', -3)).toBe('2026-02-28')
     expect(addMonths('2024-05-31', -3)).toBe('2024-02-29')
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+  })
+})
+
+describe('#actionsCountedFrom', () => {
+  const historyFromUtc = '2026-11-03T01:00:00Z'
+
+  test('Should give the earliest action when it is before the history', () => {
+    expect(
+      actionsCountedFrom({
+        historyFromUtc,
+        activityFromUtc: '2026-10-15T00:00:00Z'
+      })
+    ).toBe('2026-10-15T00:00:00Z')
+  })
+
+  test.each([
+    ['the same as the history', historyFromUtc],
+    ['after the history', '2026-11-04T00:00:00Z'],
+    ['not recorded', null]
+  ])('Should give nothing when the earliest action is %s', (_, activity) => {
+    expect(
+      actionsCountedFrom({ historyFromUtc, activityFromUtc: activity })
+    ).toBeNull()
+  })
+
+  test('Should give nothing when there is no history to compare with', () => {
+    expect(
+      actionsCountedFrom({ activityFromUtc: '2026-10-15T00:00:00Z' })
+    ).toBeNull()
+    expect(actionsCountedFrom(null)).toBeNull()
   })
 })
 
@@ -283,6 +314,30 @@ describe('#admin dashboard', () => {
     const { result } = await get('/admin/dashboard')
 
     expect(result).toContain('being worked out for the first time')
+  })
+
+  test('Should say where the history starts, and that actions from SPOL are counted from before it', async () => {
+    const earlier = { ...status, activityFromUtc: '2026-10-15T00:00:00Z' }
+    backendAnswers({
+      figures: { work: { ...work, status: earlier }, backlog }
+    })
+
+    const { result } = await get('/admin/dashboard')
+
+    expect(result).toContain('History from 3 November 2026.')
+    expect(result).toContain(
+      'Actions are counted from 15 October 2026, including those recorded in SPOL.'
+    )
+  })
+
+  test('Should not mention when actions are counted from when none are older than the history', async () => {
+    const later = { ...status, activityFromUtc: '2026-11-10T00:00:00Z' }
+    backendAnswers({ figures: { work: { ...work, status: later }, backlog } })
+
+    const { result } = await get('/admin/dashboard')
+
+    expect(result).toContain('History from 3 November 2026.')
+    expect(result).not.toContain('Actions are counted from')
   })
 
   test('Should answer the page with the figures for a set of filters, as JSON', async () => {

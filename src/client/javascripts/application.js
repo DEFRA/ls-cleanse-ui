@@ -11,6 +11,7 @@ import {
 
 import { initAssignableUsers } from './assignable-users.js'
 import { initGroupedTables } from './grouped-table.js'
+import { initSpolOnlyFilter } from './spol-only-filter.js'
 
 createAll(Button)
 createAll(Checkboxes)
@@ -25,3 +26,4 @@ if (!document.querySelector('[data-module="app-dashboard"]')) {
 
 initGroupedTables()
 initAssignableUsers()
+initSpolOnlyFilter()

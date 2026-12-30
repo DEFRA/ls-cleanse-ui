@@ -17,16 +17,25 @@ const count = (value) => (value ?? 0).toLocaleString('en-GB')
 
 const isRunning = (job) => ['pending', 'processing'].includes(job?.status)
 
-const decorateRun = (job) => ({
-  ...job,
-  statusDetail: describeImportStatus(job.status),
-  counts: {
-    rows: count(job.totalRows),
-    matched: count(job.matched),
-    unmatched: count(job.unmatched),
-    usersCreated: count(job.usersCreated)
+/** A run from before Cleanse raised issues from SPOL counted neither of these, so it says so rather than 0. */
+const notCounted = 'Not counted'
+
+const decorateRun = (job) => {
+  const counted = Boolean(job.statistics)
+
+  return {
+    ...job,
+    statusDetail: describeImportStatus(job.status),
+    counts: {
+      rows: count(job.totalRows),
+      matched: count(job.matched),
+      issuesCreated: counted ? count(job.issuesCreated) : notCounted,
+      ignored: counted ? count(job.closedUnmatched) : notCounted,
+      unmatched: count(job.unmatched),
+      usersCreated: count(job.usersCreated)
+    }
   }
-})
+}
 
 function decorate(dataset) {
   const processing = isRunning(dataset.lastProcessing)

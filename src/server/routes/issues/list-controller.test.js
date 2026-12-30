@@ -1,6 +1,7 @@
 import {
   readFilters,
   buildQuery,
+  buildSearchQuery,
   buildPagination,
   rememberableQuery,
   maxRememberedQueryLength,
@@ -48,6 +49,22 @@ describe('#readFilters', () => {
     expect(readFilters({ assignee: 'unassigned' }).assignee).toBe('unassigned')
     expect(readFilters({ assignee: 'user-id' }).assignee).toBe('user-id')
   })
+
+  test.each(['only', 'exclude', 'all'])(
+    'Should read assisted digital %s as chosen',
+    (assistedDigital) => {
+      expect(readFilters({ assistedDigital }).assistedDigital).toBe(
+        assistedDigital
+      )
+    }
+  )
+
+  test.each([undefined, '', 'yes', 'ONLY', ['only', 'exclude']])(
+    'Should read assisted digital %j as all',
+    (assistedDigital) => {
+      expect(readFilters({ assistedDigital }).assistedDigital).toBe('all')
+    }
+  )
 })
 
 describe('#buildQuery', () => {
@@ -101,6 +118,97 @@ describe('#buildQuery', () => {
       )
     }
   )
+
+  test.each(['only', 'exclude'])(
+    'Should keep assisted digital %s through pagination, sorting and the tab switch',
+    (assistedDigital) => {
+      const filters = readFilters({
+        filtered: 'true',
+        assistedDigital,
+        sort: 'count',
+        dir: 'asc'
+      })
+      const kept = `assistedDigital=${assistedDigital}`
+      const [list, grouped] = buildSubNavigation(filters, 'grouped')
+
+      expect(
+        readFilters(
+          Object.fromEntries(new URLSearchParams(buildQuery(filters, 2)))
+        )
+      ).toMatchObject({ assistedDigital, page: 2 })
+      expect(buildPagination(filters, 1, 3).next.href).toContain(kept)
+      expect(buildGroupSortHeaders(filters).updated.href).toContain(kept)
+      expect(list.href).toContain(kept)
+      expect(grouped.href).toContain(kept)
+    }
+  )
+
+  test('Should leave assisted digital out of the query when it is all', () => {
+    expect(
+      buildQuery(readFilters({ filtered: 'true', assistedDigital: 'all' }), 2)
+    ).not.toContain('assistedDigital')
+  })
+})
+
+describe('#buildSearchQuery', () => {
+  test('Should ask the backend for the working queue, newest first, without recent issues', () => {
+    expect(buildSearchQuery(readFilters({}), 'cts-sam')).toEqual({
+      groupId: 'cts-sam',
+      status: 'active',
+      workflowStatus: ['todo'],
+      ruleId: undefined,
+      searchTerm: undefined,
+      assignedUserId: undefined,
+      unassigned: undefined,
+      assistedDigital: undefined,
+      sortBy: 'UpdatedAtUtc',
+      sortDirection: 'Descending',
+      applyMinimumAge: true,
+      pageNumber: 1,
+      pageSize: 20
+    })
+  })
+
+  test.each(['only', 'exclude'])(
+    'Should ask the backend for assisted digital %s',
+    (assistedDigital) => {
+      const filters = readFilters({ filtered: 'true', assistedDigital })
+
+      expect(buildSearchQuery(filters, 'cts-sam').assistedDigital).toBe(
+        assistedDigital
+      )
+    }
+  )
+
+  test('Should pass on each filter chosen alongside it', () => {
+    const filters = readFilters({
+      filtered: 'true',
+      status: ['active', 'inactive'],
+      workflowStatus: 'resolved',
+      ruleId: '2',
+      searchTerm: ' farm ',
+      assignee: 'unassigned',
+      assistedDigital: 'only',
+      page: '3'
+    })
+
+    expect(buildSearchQuery(filters, 'cts-sam')).toMatchObject({
+      status: undefined,
+      workflowStatus: ['resolved'],
+      ruleId: '2',
+      searchTerm: 'farm',
+      assignedUserId: undefined,
+      unassigned: true,
+      assistedDigital: 'only',
+      pageNumber: 3
+    })
+  })
+
+  test('Should not mention assisted digital to the backend for all', () => {
+    const filters = readFilters({ filtered: 'true', assistedDigital: 'all' })
+
+    expect(buildSearchQuery(filters, 'cts-sam').assistedDigital).toBeUndefined()
+  })
 })
 
 describe('#buildPagination', () => {

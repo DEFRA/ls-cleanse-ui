@@ -4,9 +4,16 @@
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/pagination/macro.njk" import govukPagination %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
 {% from "govuk/components/tag/macro.njk" import govukTag %}
 {% from "sub-navigation/macro.njk" import appSubNavigation %}
+
+{% macro smallTag(text, colour) %}
+  <div class="govuk-!-margin-top-1">
+    {{ govukTag({ text: text, classes: "govuk-!-font-size-16" + (" govuk-tag--" + colour if colour else "") }) }}
+  </div>
+{% endmacro %}
 
 {% macro workflowCell(issue) %}
   {{ govukTag({
@@ -88,6 +95,38 @@
           items: statusItems
         }) }}
 
+        {{ govukRadios({
+          idPrefix: "assistedDigital",
+          name: "assistedDigital",
+          classes: "govuk-radios--small",
+          fieldset: {
+            legend: {
+              text: "Assisted digital",
+              classes: "govuk-fieldset__legend--s"
+            }
+          },
+          items: assistedDigitalItems
+        }) }}
+
+        {# Hidden until Ctrl + Alt + Shift + S is pressed, unless it is in use; see spol-only-filter.js. #}
+        <div data-module="app-spol-only"{% if not filters.spolOnly %} hidden{% endif %}>
+          {{ govukCheckboxes({
+            idPrefix: "spolOnly",
+            name: "spolOnly",
+            classes: "govuk-checkboxes--small",
+            fieldset: {
+              legend: {
+                text: "Source",
+                classes: "govuk-fieldset__legend--s"
+              }
+            },
+            hint: {
+              text: "Issues raised from SPOL, which the overnight rules do not update or close"
+            },
+            items: spolOnlyItems
+          }) }}
+        </div>
+
         {{ govukSelect({
           id: "assignee",
           name: "assignee",
@@ -128,6 +167,10 @@
           Showing active issues that still need work.
           <a class="govuk-link govuk-link--no-visited-state" href="{{ basePath }}?filtered=true">View all issues</a>
         </p>
+      {% endif %}
+
+      {% if filters.spolOnly %}
+        <p class="govuk-body app-filter-summary">Showing only issues raised from SPOL.</p>
       {% endif %}
 
       {% if totalCount == 0 %}
@@ -178,6 +221,9 @@
                   {% if group.holdingName %}
                     <span class="app-secondary-text">{{ group.holdingName }}</span>
                   {% endif %}
+                  {% if group.assistedDigital === true %}
+                    {{ smallTag("Assisted digital", "grey") }}
+                  {% endif %}
                 </th>
                 <td class="govuk-table__cell">
                   {% if group.holdingStatus %}
@@ -215,6 +261,9 @@
                               {{ issue.errorDescription }}
                             {% endif %}
                             <span class="app-secondary-text">Rule {{ issue.ruleNumber }} &middot; {{ issue.errorCode }}</span>
+                            {% if issue.spolExclusive %}
+                              {{ smallTag("From SPOL") }}
+                            {% endif %}
                           </td>
                           <td class="govuk-table__cell">{{ workflowCell(issue) }}</td>
                           <td class="govuk-table__cell">{{ issue.updatedAtUtc | govukDate }}</td>
@@ -265,10 +314,16 @@
                   {% if issue.holdingName %}
                     <span class="app-secondary-text">{{ issue.holdingName }}</span>
                   {% endif %}
+                  {% if issue.assistedDigital === true %}
+                    {{ smallTag("Assisted digital", "grey") }}
+                  {% endif %}
                 </td>
                 <td class="govuk-table__cell">
                   {{ issue.errorDescription }}
                   <span class="app-secondary-text">Rule {{ issue.ruleNumber }} &middot; {{ issue.errorCode }}</span>
+                  {% if issue.spolExclusive %}
+                    {{ smallTag("From SPOL") }}
+                  {% endif %}
                 </td>
                 <td class="govuk-table__cell">{{ workflowCell(issue) }}</td>
                 <td class="govuk-table__cell">{{ issue.updatedAtUtc | govukDate }}</td>
